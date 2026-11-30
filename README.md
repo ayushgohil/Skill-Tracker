@@ -2,7 +2,11 @@
 
 # 🚀 Skill Tracker
 
-**The ultimate minimalist cockpit for mastering your craft.**
+**Learn smarter. Stay consistent. Master anything.**
+
+An open-source workspace for structured learning, focused study and measurable progress.
+
+[**Try Skill Tracker**](https://skilltrack.nextlyrtech.com/) · [Development roadmap](ROADMAP.md) · [Report an issue](https://github.com/ayushgohil/Skill-Tracker/issues)
 
 [![Angular](https://img.shields.io/badge/Angular-21.x-DD0031?style=for-the-badge&logo=angular&logoColor=white)](https://angular.io/)
 [![Supabase](https://img.shields.io/badge/Supabase-Database-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white)](https://supabase.com/)
@@ -40,6 +44,10 @@ Google Drive features (attachments and Drive backups) are optional and only need
 
 ---
 
+## See it in action
+
+[Open the live application](https://skilltrack.nextlyrtech.com/) to explore the learning workspace. Verified desktop and mobile screenshots will be added when available.
+
 ## 🛠️ Tech Stack
 
 - **Framework**: [Angular 21](https://angular.dev/) with standalone components and Signals
@@ -71,12 +79,12 @@ Google Drive features (attachments and Drive backups) are optional and only need
 
 2. **Install dependencies**
    ```bash
-   npm install
+   npm ci
    ```
 
 3. **Set your Supabase credentials**
 
-   Create `src/environments/environment.ts` (it is git-ignored):
+   Copy `src/environments/environment.example.ts` to `src/environments/environment.ts` (the destination is git-ignored), then replace the placeholders:
    ```typescript
    export const environment = {
      production: false,
@@ -222,6 +230,8 @@ set-env.js             # Generates environment.ts from environment variables
 ---
 
 ## 🤝 Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for development guidelines, [SECURITY.md](SECURITY.md) for vulnerability reporting, and [CHANGELOG.md](CHANGELOG.md) for release notes. Upcoming features are tracked in [ROADMAP.md](ROADMAP.md).
 
 Contributions are welcome and appreciated.
 
