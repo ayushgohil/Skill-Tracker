@@ -1316,3 +1316,26 @@ html, body { overscroll-behavior-y: contain; }
 .notes-action-btn:hover { border-color: var(--border-hover) !important; color: var(--text-1) !important; }
 .notes-action-btn:hover .kbd { color: var(--text-2); }
 .notes-action-btn:focus-visible { outline: 2px solid var(--text-3); outline-offset: 2px; }
+
+/* Learning workspace: theme-aware surfaces and restrained motion. */
+.learning-dashboard { padding-bottom: calc(7rem + env(safe-area-inset-bottom, 0px)); }
+.dashboard-hero { background: linear-gradient(135deg, var(--surface-0), var(--surface-1)); color: var(--text-1); border-bottom: 1px solid var(--border); }
+.dashboard-kicker, .dashboard-metric-label { color: var(--text-2); }
+.dashboard-metric { background: var(--surface-0); border: 1px solid var(--border); min-width: 0; font-variant-numeric: tabular-nums; }
+.dashboard-ring-track { color: var(--surface-3); }
+.dashboard-ring-fill { color: var(--accent); transition: stroke-dashoffset 400ms ease; }
+.dashboard-hero .theme-toggle, .dashboard-hero a[aria-label="Open profile"] { background: var(--surface-2); color: var(--text-1); border: 1px solid var(--border); }
+.dashboard-empty { background: var(--surface-0); border: 1px dashed var(--border-hover); border-radius: var(--r-xl); }
+.dashboard-subject { transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease; }
+.dashboard-subject:hover { border-color: var(--border-hover) !important; box-shadow: 0 4px 16px rgba(0,0,0,.06) !important; }
+.dashboard-progress { transition: width 400ms cubic-bezier(.2,.75,.3,1); }
+.dashboard-sheet { padding-bottom: max(1.25rem, env(safe-area-inset-bottom, 0px)); }
+html.dark { color-scheme: dark; --text-3: #a1a1aa; }
+html:not(.dark) { color-scheme: light; --nav-bg: #ffffff; --nav-border: rgba(19,27,46,.14); }
+html:not(.dark) .app-nav-tab { color: #475569; }
+html:not(.dark) .app-nav-tab.is-active { color: #1a56db; }
+html:not(.dark) .app-nav-tab.is-active .app-nav-icon { background: rgba(26,86,219,.10); }
+html:not(.dark) .app-nav-tab:hover:not(.is-active) { color: #131b2e; }
+input:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 380px) { .dashboard-metric { padding: .65rem .35rem; } .dashboard-metric > span:first-child { font-size: 1rem; } }
+@media (prefers-reduced-motion: reduce) { .dashboard-progress, .dashboard-ring-fill, .dashboard-subject { transition: none !important; } }
