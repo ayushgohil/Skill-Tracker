@@ -1,8 +1,8 @@
 <!-- src/app/dashboard/dashboard.component.html -->
-<div class="min-h-screen pb-28 phone-text" style="background:var(--bg);color:var(--text-1)">
+<div class="min-h-screen pb-28 phone-text learning-dashboard" style="background:var(--bg);color:var(--text-1)">
 
     <!-- ── Collapsed Sticky Header ─────────────── -->
-    <div class="collapsed-header" [class.visible]="headerCollapsed()">
+    <div class="collapsed-header" [class.visible]="headerCollapsed()" [attr.inert]="headerCollapsed() ? null : ''">
         <div class="collapsed-header-inner">
             <div class="flex items-center gap-2 min-w-0">
                 <img src="icons/logo-96.png" onerror="this.src='assets/nextlyr-logo.png'" alt="Nextlyr" class="w-5 h-5 rounded-md object-contain flex-shrink-0" />
@@ -42,7 +42,7 @@
 
     <!-- ── Header Area ────────────────────────────── -->
     <header #headerEl
-        class="bg-gradient-to-r from-cyan-500 to-blue-600 px-4 sm:px-6 pt-8 pb-7 sm:py-10 text-white rounded-b-[28px] sm:rounded-b-[32px] shadow-lg animate-fade-in relative overflow-hidden">
+        class="dashboard-hero px-4 sm:px-6 pt-8 pb-7 sm:py-10 rounded-b-[28px] sm:rounded-b-[32px] relative overflow-hidden">
         <div class="absolute top-[-50%] right-[-20%] w-56 sm:w-72 h-56 sm:h-72 bg-white/10 blur-3xl rounded-full">
         </div>
 
@@ -51,9 +51,9 @@
             <div class="flex items-center justify-between">
                 <div>
                     <span
-                        class="text-white/75 text-xs font-bold uppercase tracking-widest tahoma">Learning
+                        class="dashboard-kicker text-xs font-bold uppercase tracking-widest tahoma">Learning
                         Dashboard</span>
-                    <h1 class="text-2xl font-black mt-1 tracking-tight tahoma">Nextlyr Skill
+                    <h1 class="text-2xl sm:text-3xl font-black mt-1 tracking-tight tahoma">Nextlyr Skill
                         Tracker</h1>
                 </div>
                 <div class="flex items-center gap-2">
@@ -72,7 +72,7 @@
                         }
                     </button>
                     <!-- Profile Avatar -->
-                    <a routerLink="/profile"
+                    <a routerLink="/profile" aria-label="Open profile"
                         class="w-11 h-11 min-w-[44px] rounded-2xl bg-white/20 backdrop-blur-md border border-white/30 flex items-center justify-center text-white font-bold hover:bg-white/30 transition-all touch-manipulation overflow-hidden">
                         @if (userAvatar()) {
                         <img [src]="userAvatar()" alt="Profile" class="w-full h-full object-cover"
@@ -85,15 +85,15 @@
             </div>
 
             <!-- Metrics Cards -->
-            <div class="grid grid-cols-3 gap-2.5 sm:gap-3 mt-2">
+            <div class="grid grid-cols-3 gap-2 sm:gap-4 mt-2" [attr.aria-busy]="loading() || loadingWeekly()">
                 <!-- Mastery Circle -->
                 <div
-                    class="bg-white/15 backdrop-blur-md border border-white/20 rounded-2xl p-3.5 sm:p-4 flex flex-col items-center text-center gap-1 sm:gap-2 shadow-sm">
+                    class="dashboard-metric rounded-2xl p-3.5 sm:p-4 flex flex-col items-center text-center gap-1 sm:gap-2 shadow-sm">
                     <div class="relative flex items-center justify-center w-14 h-14">
                         <svg class="w-full h-full transform -rotate-90" viewBox="0 0 56 56" aria-hidden="true">
-                            <circle class="text-white/20" stroke-width="5" stroke="currentColor" fill="transparent"
+                            <circle class="dashboard-ring-track" stroke-width="5" stroke="currentColor" fill="transparent"
                                 r="22" cx="28" cy="28" />
-                            <circle class="text-white" stroke-width="5" [style.stroke-dasharray]="138.2"
+                            <circle class="dashboard-ring-fill" stroke-width="5" [style.stroke-dasharray]="138.2"
                                 [style.stroke-dashoffset]="138.2 - (138.2 * overallPercent() / 100)"
                                 stroke-linecap="round" stroke="currentColor" fill="transparent" r="22" cx="28"
                                 cy="28" />
@@ -101,24 +101,23 @@
                         <span class="absolute text-xs font-black tahoma">{{ overallPercent() }}%</span>
                     </div>
                     <span
-                        class="text-[11px] sm:text-[10px] font-bold uppercase tracking-wider text-white/85 tahoma">Mastery</span>
+                        class="text-[11px] sm:text-[10px] font-bold uppercase tracking-wider dashboard-metric-label tahoma">Completion</span>
                 </div>
 
                 <!-- Streak -->
                 <div
-                    class="bg-white/15 backdrop-blur-md border border-white/20 rounded-2xl p-3.5 sm:p-4 flex flex-col items-center justify-center text-center gap-0.5 sm:gap-1 shadow-sm">
+                    class="dashboard-metric rounded-2xl p-3.5 sm:p-4 flex flex-col items-center justify-center text-center gap-0.5 sm:gap-1 shadow-sm">
                     <span class="text-xl sm:text-2xl font-black tahoma">🔥 {{ currentStreak() }}</span>
-                    <span class="text-[11px] sm:text-[10px] font-bold uppercase tracking-wider text-white/85 tahoma">Day
+                    <span class="text-[11px] sm:text-[10px] font-bold uppercase tracking-wider dashboard-metric-label tahoma">Day
                         Streak</span>
                 </div>
 
                 <!-- XP -->
                 <div
-                    class="bg-white/15 backdrop-blur-md border border-white/20 rounded-2xl p-3.5 sm:p-4 flex flex-col items-center justify-center text-center gap-0.5 sm:gap-1 shadow-sm">
-                    <span class="text-xl sm:text-2xl font-black tahoma">✨ {{ totalCompleted() * 100 }}</span>
+                    class="dashboard-metric rounded-2xl p-3.5 sm:p-4 flex flex-col items-center justify-center text-center gap-0.5 sm:gap-1 shadow-sm">
+                    <span class="text-xl sm:text-2xl font-black tahoma">{{ totalCompleted() }} / {{ totalTopics() }}</span>
                     <span
-                        class="text-[11px] sm:text-[10px] font-bold uppercase tracking-wider text-white/85 tahoma">Total
-                        XP</span>
+                        class="text-[11px] sm:text-[10px] font-bold uppercase tracking-wider dashboard-metric-label tahoma">Topics done</span>
                 </div>
             </div>
         </div>
@@ -209,17 +208,16 @@
 
         <!-- Section Header -->
         <div class="flex items-center justify-between mb-3 sm:mb-4">
-            <h2 class="text-sm sm:text-base font-black tahoma" style="color:var(--text-1)">Learning Paths</h2>
+            <h2 class="text-lg sm:text-xl font-black tahoma" style="color:var(--text-1)">Learning paths</h2>
             <button (click)="showAddSubject.set(true)"
-                class="tahoma text-xs font-bold flex items-center gap-1 hover:underline min-h-[32px] touch-manipulation"
-                style="color:var(--accent)">
+                class="btn-primary text-xs min-h-[44px] touch-manipulation">
                 + Add Subject
             </button>
         </div>
 
         <!-- Loading Skeletons -->
         @if (loading()) {
-        <div class="grid grid-cols-1 gap-3 sm:gap-4">
+        <div class="grid grid-cols-1 gap-3 sm:gap-4" role="status" aria-label="Loading learning paths">
             @for (_ of [1,2,3]; track $index) {
             <div class="rounded-xl sm:rounded-2xl p-4 sm:p-5 animate-pulse"
                 style="background:var(--surface-0);border:1px solid var(--border)">
@@ -230,10 +228,15 @@
             }
         </div>
 
+        } @else if (loadFailed()) {
+        <div class="dashboard-empty text-center py-10 px-4" role="alert">
+            <h3 class="font-bold mb-2">Unable to load learning paths</h3>
+            <p class="text-sm mb-4" style="color:var(--text-2)">Check your connection and try again.</p>
+            <button type="button" class="btn-primary min-h-[44px]" (click)="load()">Try again</button>
+        </div>
         } @else if (subjects().length === 0 && !showAddSubject()) {
         <!-- Empty State -->
-        <div class="text-center py-12 sm:py-16 rounded-2xl sm:rounded-3xl animate-fade-in shadow-xl hover:shadow-2xl transition-all duration-300"
-            style="background:var(--surface-0);border:2px dashed var(--accent)">
+        <div class="dashboard-empty text-center py-12 sm:py-16 rounded-2xl sm:rounded-3xl animate-fade-in">
             <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-full flex items-center justify-center mx-auto mb-4"
                 style="background:var(--accent-dim)">
                 <svg class="w-7 h-7 sm:w-8 sm:h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor"
@@ -366,7 +369,8 @@
                 <div *cdkDragPlaceholder class="cdk-drag-placeholder my-2 min-h-[72px]"></div>
                 <div (click)="openSubject(sub.id)" role="button" tabindex="0" [attr.aria-label]="'Open ' + sub.name"
                     (keydown.enter)="$event.target === $event.currentTarget && openSubject(sub.id)"
-                    class="rounded-2xl p-4 sm:p-5 min-h-[84px] sm:min-h-0 flex items-center justify-between gap-2 sm:gap-4 cursor-pointer transition-all animate-scale-in active:scale-[0.99] touch-manipulation"
+                    (keydown.space)="$event.target === $event.currentTarget && openSubjectFromSpace($event, sub.id)"
+                    class="dashboard-subject rounded-2xl p-4 sm:p-5 min-h-[84px] sm:min-h-0 flex items-center justify-between gap-2 sm:gap-4 cursor-pointer transition-all animate-scale-in active:scale-[0.99] touch-manipulation"
                     style="background:var(--surface-0);border:1px solid var(--border);box-shadow:0 4px 20px rgba(0,0,0,0.02)">
 
                     <!-- Drag Handle -->
@@ -412,11 +416,11 @@
                             </p>
                             }
                             <div class="flex items-center gap-2 mt-1">
-                                <div class="w-full rounded-full h-1.5" style="background:var(--surface-2)">
-                                    <div class="h-1.5 rounded-full transition-all" [style.width.%]="sub.percent"
+                                <div class="w-full rounded-full h-2 overflow-hidden" style="background:var(--surface-2)" role="progressbar" [attr.aria-label]="sub.name + ' completion'" [attr.aria-valuenow]="sub.percent" aria-valuemin="0" aria-valuemax="100">
+                                    <div class="h-2 rounded-full dashboard-progress" [style.width.%]="sub.percent"
                                         [style.background-color]="sub.color"></div>
                                 </div>
-                                <span class="tahoma text-xs font-bold flex-shrink-0" style="color:var(--text-3)">{{
+                                <span class="tahoma text-xs font-bold flex-shrink-0 tabular-nums" style="color:var(--text-2)">{{
                                     sub.percent
                                     }}%</span>
                             </div>
@@ -519,10 +523,10 @@
 
     <!-- Add Subject Bottom Sheet -->
     @if (showAddSubject()) {
-    <div class="fixed inset-0 bg-black/40 backdrop-blur-sm z-[60] flex items-end justify-center animate-fade-in"
+    <div class="fixed inset-0 bg-black/40 backdrop-blur-sm z-[70] flex items-end sm:items-center justify-center animate-fade-in"
         role="dialog" aria-modal="true" aria-label="Add a subject"
         (click)="showAddSubject.set(false)" (keydown.escape)="showAddSubject.set(false)">
-        <div class="w-full max-w-md rounded-t-[28px] sm:rounded-t-[32px] p-5 sm:p-6 shadow-2xl animate-slide-up flex flex-col gap-4 sm:gap-5 max-h-[92vh] overflow-y-auto relative"
+        <div class="w-full max-w-md rounded-t-[28px] sm:rounded-[24px] p-5 sm:p-6 shadow-2xl animate-slide-up flex flex-col gap-4 sm:gap-5 max-h-[92dvh] overflow-y-auto relative dashboard-sheet"
             style="background:var(--bg)" (click)="$event.stopPropagation()">
 
             <!-- Drag Handle -->
