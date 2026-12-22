@@ -21,12 +21,25 @@ export class WeeklyService {
     ) {}
 
     // ── Helpers ───────────────────────────────────────
-    getWeekStart(date: Date = new Date()): string {
-        const d = new Date(date);
-        const day = d.getDay(); // 0=Sun, 1=Mon...
-        const diff = (day === 0 ? -6 : 1 - day);
-        d.setDate(d.getDate() + diff);
-        return d.toISOString().split('T')[0];
+    private monday(date: Date): Date {
+        const start = new Date(date);
+        start.setDate(start.getDate() - (start.getDay() + 6) % 7);
+        start.setHours(0, 0, 0, 0);
+        return start;
+    }
+
+    getWeekStart(date = new Date()): string {
+        const start = this.monday(date);
+        const month = String(start.getMonth() + 1).padStart(2, '0');
+        const day = String(start.getDate()).padStart(2, '0');
+        return `${start.getFullYear()}-${month}-${day}`;
+    }
+
+    weekBounds(date = new Date()) {
+        const start = this.monday(date);
+        const end = new Date(start);
+        end.setDate(end.getDate() + 7);
+        return { start: start.toISOString(), end: end.toISOString() };
     }
 
     // ── Last review ───────────────────────────────────
@@ -43,32 +56,25 @@ export class WeeklyService {
     }
 
     // ── Is review due? ────────────────────────────────
-    async isReviewDue(forceRefresh = false): Promise<boolean> {
-        if (!forceRefresh) {
-            const cached = this.cacheService.get('weekly_review_due');
-            if (cached !== undefined && cached !== null) return cached;
-        }
-
+    async isReviewDue(): Promise<boolean> {
         const last = await this.getLastReview();
-        const isDue = !last ? true : last.week_start !== this.getWeekStart();
-        this.cacheService.set('weekly_review_due', isDue);
-        return isDue;
+        return last?.week_start !== this.getWeekStart();
     }
 
     // ── Topics completed this week ────────────────────
     async getCompletedThisWeek(): Promise<TopicWithProgress[]> {
         const userId = await this.auth.ensureUserId();
-        const weekStart = this.getWeekStart();
-
-        // 1. Get user_progress rows completed this week
-        const { data: progress, error: progErr } = await supabase
+        const { start, end } = this.weekBounds();
+        const progress = await fetchAllRows<{ topic_id: string; notes: string }>((from, to) => supabase
             .from('user_progress')
-            .select('topic_id, completed, notes')
+            .select('topic_id, notes', { count: 'exact' })
             .eq('user_id', userId)
             .eq('completed', true)
-            .gte('updated_at', weekStart);
-        if (progErr) throw progErr;
-        if (!progress || progress.length === 0) return [];
+            .gte('completed_at', start)
+            .lt('completed_at', end)
+            .order('topic_id')
+            .range(from, to));
+        if (!progress.length) return [];
 
         const topicIds = progress.map(p => p.topic_id);
 
@@ -134,58 +140,6 @@ export class WeeklyService {
         });
     }
 
-    // ── All starred topics (for dashboard) ────────────
-    async getAllStarredTopics(forceRefresh = false): Promise<StarredTopic[]> {
-        if (!forceRefresh) {
-            const cached = this.cacheService.get('weekly_starred_topics');
-            if (cached) return cached;
-        }
-
-        const userId = await this.auth.ensureUserId();
-
-        const { data: topics, error: topErr } = await supabase
-            .from('topics')
-            .select('id, user_id, subject_id, title, depth, starred, created_at')
-            .eq('user_id', userId)
-            .eq('starred', true);
-        if (topErr) throw topErr;
-        if (!topics || topics.length === 0) {
-            this.cacheService.set('weekly_starred_topics', []);
-            return [];
-        }
-
-        const topicIds = topics.map(t => t.id);
-
-        const [subjectsRes, progressRes] = await Promise.all([
-            supabase.from('subjects').select('id, name, color').eq('user_id', userId),
-            supabase.from('user_progress').select('topic_id, completed').eq('user_id', userId).in('topic_id', topicIds)
-        ]);
-
-        if (subjectsRes.error) throw subjectsRes.error;
-        if (progressRes.error) throw progressRes.error;
-
-        const subjects = subjectsRes.data ?? [];
-        const progress = progressRes.data ?? [];
-
-        const result = topics
-            .map(t => {
-                const sub = subjects.find(s => s.id === t.subject_id);
-                const p = progress.find(pr => pr.topic_id === t.id);
-                return {
-                    ...t,
-                    completed: p?.completed ?? false,
-                    notes: '',
-                    subtopics: [],
-                    subject_name: sub?.name ?? '',
-                    subject_color: sub?.color ?? '#71717a'
-                };
-            })
-            .filter(t => !t.completed);
-
-        this.cacheService.set('weekly_starred_topics', result);
-        return result;
-    }
-
     // ── Incomplete topics across all subjects ─────────
     async getIncompleteTopicsAllSubjects(): Promise<StarredTopic[]> {
         const userId = await this.auth.ensureUserId();
@@ -230,58 +184,14 @@ export class WeeklyService {
 
     // ── Save weekly review ────────────────────────────
     async saveWeeklyReview(starredTopicIds: string[]): Promise<void> {
-        const userId = await this.auth.ensureUserId();
-        const weekStart = this.getWeekStart();
-
-        // 1. Delete old weekly_goals for this week
-        const { error: delErr } = await supabase
-            .from('weekly_goals')
-            .delete()
-            .eq('user_id', userId)
-            .eq('week_start', weekStart);
-        if (delErr) throw delErr;
-
-        // 2. Insert new weekly_goals
-        if (starredTopicIds.length > 0) {
-            const rows = starredTopicIds.map(tid => ({
-                user_id: userId,
-                topic_id: tid,
-                week_start: weekStart
-            }));
-            const { error: insErr } = await supabase
-                .from('weekly_goals')
-                .insert(rows);
-            if (insErr) throw insErr;
+        if (!starredTopicIds.length || starredTopicIds.length > 3 || new Set(starredTopicIds).size !== starredTopicIds.length) {
+            throw new Error('Choose one to three distinct topics.');
         }
-
-        // 3. Unstar all user's topics
-        const { error: unstarErr } = await supabase
-            .from('topics')
-            .update({ starred: false })
-            .eq('user_id', userId);
-        if (unstarErr) throw unstarErr;
-
-        // 4. Star selected topics
-        if (starredTopicIds.length > 0) {
-            const { error: starErr } = await supabase
-                .from('topics')
-                .update({ starred: true })
-                .in('id', starredTopicIds);
-            if (starErr) throw starErr;
-        }
-
-        // 5. Upsert weekly_reviews
-        const { error: revErr } = await supabase
-            .from('weekly_reviews')
-            .upsert({
-                user_id: userId,
-                week_start: weekStart,
-                completed_at: new Date().toISOString()
-            }, { onConflict: 'user_id,week_start' });
-        if (revErr) throw revErr;
-
-        // Invalidate weekly cache and subjects cache so dashboard loads fresh data from DB
-        this.cacheService.clearWeekly();
+        const { error } = await supabase.rpc('save_weekly_review', {
+            p_week_start: this.getWeekStart(),
+            p_topic_ids: starredTopicIds
+        });
+        if (error) throw error;
         this.cacheService.clearSubjects();
     }
 

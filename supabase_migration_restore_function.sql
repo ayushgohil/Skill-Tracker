@@ -216,13 +216,14 @@ BEGIN
         SELECT public.restore_resolve_id(v_topic_map, p.elem ->> 'topic_id') AS topic_id, p.elem
         FROM jsonb_array_elements(v_progress) AS p(elem)
     ), ins AS (
-        INSERT INTO public.user_progress (id, user_id, topic_id, completed, notes, updated_at)
+        INSERT INTO public.user_progress (id, user_id, topic_id, completed, notes, updated_at, completed_at)
         SELECT gen_random_uuid(),
                v_uid,
                topic_id,
                coalesce((elem ->> 'completed')::boolean, false),
                coalesce(elem ->> 'notes', ''),
-               coalesce((elem ->> 'updated_at')::timestamptz, now())
+               coalesce((elem ->> 'updated_at')::timestamptz, now()),
+               coalesce((elem ->> 'completed_at')::timestamptz, (elem ->> 'updated_at')::timestamptz)
         FROM src
         WHERE EXISTS (SELECT 1 FROM public.topics t WHERE t.id = src.topic_id)
         RETURNING id

@@ -79,6 +79,7 @@ export interface UserProgress {
     completed: boolean;
     notes: string;
     updated_at?: string;
+    completed_at?: string | null;
 }
 
 export interface Subtopic {

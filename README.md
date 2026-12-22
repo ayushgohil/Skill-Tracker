@@ -139,7 +139,8 @@ Run the SQL files in the Supabase SQL editor. They are safe to run more than onc
 | --- | --- |
 | `supabase_migration.sql` | New installs: creates `activity_logs` with Row Level Security |
 | `supabase_migration_activity_daily.sql` | After the one above, on new and existing installs: makes `tasks_completed` a per-day count and converts old rows |
-| `supabase_migration_restore_function.sql` | New and existing installs, **before** deploying the app: creates the `restore_user_data` function that makes backup restore all-or-nothing, and adds the missing delete policy on `activity_logs`. Needs the per-day migration above to have been run first |
+| `supabase_migration_weekly_review.sql` | Run before deploying the weekly changes. Requires the existing progress, topics, weekly goals and reviews tables. Adds a completion timestamp, trigger and transactional review function. |
+| `supabase_migration_restore_function.sql` | New and existing installs, **before** deploying the app: creates the `restore_user_data` function that makes backup restore all-or-nothing, and adds the missing delete policy on `activity_logs`. Run after the per-day and weekly migrations. Reapply on existing projects so restored topics retain completion dates. |
 | `supabase_migration_google_token_table.sql` | New and existing installs, **before** deploying the Edge Function and the app: creates the locked-down `user_google_tokens` table |
 | `supabase_migration_google_token_cleanup.sql` | Existing installs only, **after** deploying: drops the old `profiles.google_refresh_token` column |
 | `supabase_migration_drop_increment_activity_log.sql` | Existing installs only: removes an old, unsafe function the app no longer uses |
@@ -147,6 +148,12 @@ Run the SQL files in the Supabase SQL editor. They are safe to run more than onc
 > **Heads up:** this repository only ships SQL for `activity_logs` and the Google token table. The other tables (`profiles`, `subjects`, `topics`, `subtopics`, `user_progress`, `weekly_goals`, `weekly_reviews`, `topic_media`, `subject_invites`, `subject_members`) and the sharing functions (`get_invite_preview`, `join_subject_by_code`, `get_partner_profiles`) are not included yet. A brand-new Supabase project therefore cannot be fully set up from this repo alone. Exporting the full schema into the repo is still to do.
 
 ---
+
+### Weekly review rollout
+
+Run the weekly migration and reapply the restore function before deploying. Existing completed rows use their last edit as an estimate because the original tick time was never recorded. Older backups use the same fallback. New note edits preserve the completion time. Week keys use the local Monday date. Previously saved Sunday keys are left unchanged, so affected users may need to select their focus again.
+
+In a test project, complete a topic, edit its notes and verify that `completed_at` stays fixed. Uncheck it and verify the timestamp clears. Check it again and verify a fresh timestamp. Save a review and then try saving with an unavailable topic. The original goals, stars and review should survive the failed request.
 
 ## ⚡ Edge Functions
 
