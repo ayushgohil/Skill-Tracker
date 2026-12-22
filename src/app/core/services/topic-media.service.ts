@@ -1,3 +1,4 @@
+import { fetchAllRows } from '../supabase-paging';
 import { Injectable, signal } from '@angular/core';
 import { supabase } from '../supabase.client';
 import { GoogleDriveService } from './google-drive.service';
@@ -18,13 +19,12 @@ export class TopicMediaService {
     constructor(private drive: GoogleDriveService) { }
 
     async getMedia(topicId: string): Promise<TopicMedia[]> {
-        const { data, error } = await supabase
+        const data = await fetchAllRows<TopicMedia>((from, to) => supabase
             .from('topic_media')
-            .select('id, drive_file_id, file_name, mime_type, created_at')
+            .select('id, drive_file_id, file_name, mime_type, created_at', { count: 'exact' })
             .eq('topic_id', topicId)
-            .order('created_at', { ascending: false });
-
-        if (error) throw error;
+            .order('created_at', { ascending: false })
+            .order('id').range(from, to));
         return data ?? [];
     }
 

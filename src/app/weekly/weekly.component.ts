@@ -1,3 +1,4 @@
+import { focusCandidates } from '../core/utils/topic-index';
 // src/app/weekly/weekly.component.ts
 import { Component, OnInit, signal, computed } from '@angular/core';
 import { Router } from '@angular/router';
@@ -76,19 +77,21 @@ export class WeeklyComponent implements OnInit {
 
     async ngOnInit() {
         try {
-            const [completed, incomplete, subjectsWithTopics, focus] = await Promise.all([
+            const [completedIds, subjectsWithTopics, focus] = await Promise.all([
                 this.weeklyService.getCompletedThisWeek(),
-                this.weeklyService.getIncompleteTopicsAllSubjects(),
                 this.topicsService.getSubjectsWithTopics(),
-                this.weeklyService.getCurrentStarredTopics()
+                this.weeklyService.getCurrentFocus()
             ]);
 
-            this.completedThisWeek.set(completed);
+            const completed = new Set(completedIds);
+            this.completedThisWeek.set(subjectsWithTopics.flatMap(s => s.topics.filter(t => completed.has(t.id))));
+            const incomplete = focusCandidates(subjectsWithTopics, focus.userId)
+                .sort((a, b) => a.subject_name.localeCompare(b.subject_name) || a.title.localeCompare(b.title));
             this.allIncompleteTopics.set(incomplete);
             this.weakestSubject.set(this.weeklyService.getWeakestSubject(subjectsWithTopics));
 
             const available = new Set(incomplete.map(t => t.id));
-            this.selectedTopicIds.set(new Set(focus.map(t => t.id).filter(id => available.has(id))));
+            this.selectedTopicIds.set(new Set([...focus.ids].filter(id => available.has(id))));
         } catch {
             this.toast.error('Failed to load weekly review data.');
         } finally {

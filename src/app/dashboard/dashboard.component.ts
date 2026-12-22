@@ -1,3 +1,4 @@
+import { focusCandidates } from '../core/utils/topic-index';
 import { activityStreaks } from '../core/utils/activity';
 import { Component, OnInit, signal, computed, HostListener, ElementRef } from '@angular/core';
 import Swal from 'sweetalert2';
@@ -68,7 +69,11 @@ export class DashboardComponent implements OnInit {
 
     // Weekly review
     reviewDue = signal(false);
-    starredTopics = signal<StarredTopic[]>([]);
+    private focus = signal<{ userId: string; ids: Set<string> } | null>(null);
+    starredTopics = computed<StarredTopic[]>(() => {
+        const focus = this.focus();
+        return focus ? focusCandidates(this.subjects(), focus.userId, focus.ids) : [];
+    });
     loadingWeekly = signal(true);
     currentStreak = signal(0);
 
@@ -234,13 +239,13 @@ export class DashboardComponent implements OnInit {
         try {
             const [isDue, starred, logs] = await Promise.all([
                 this.weeklyService.isReviewDue(),
-                this.weeklyService.getCurrentStarredTopics(),
+                this.weeklyService.getCurrentFocus(),
                 // Use getRecentActivityLogs() instead of getActivityLogsForYear() so that
                 // cross-year streaks (e.g. Dec 31 → Jan 1) are calculated correctly (Bug #3 fix)
                 this.activityService.getRecentActivityLogs().catch(() => [] as ActivityLog[])
             ]);
             this.reviewDue.set(isDue);
-            this.starredTopics.set(starred.filter(topic => !topic.completed));
+            this.focus.set(starred);
             this.calculateStreak(logs);
         } catch {
             // Non-critical — silently ignore

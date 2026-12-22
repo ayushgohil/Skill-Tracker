@@ -1,3 +1,4 @@
+import { groupById } from '../utils/topic-index';
 import { Injectable } from '@angular/core';
 import { supabase } from '../supabase.client';
 import { fetchAllRows, fetchAllRowsForIds } from '../supabase-paging';
@@ -58,13 +59,17 @@ export class TopicsService {
             // Sharing is optional: if this table cannot be read, the dashboard still loads.
             fetchAllRows<any>((from, to) => supabase
                 .from('subject_members')
-                .select('subject_id, user_id, role, joined_at', { count: 'exact' })
+                .select('subject_id, user_id, role', { count: 'exact' })
+                .eq('role', 'partner')
                 .order('subject_id', { ascending: true })
                 .order('user_id', { ascending: true })
                 .range(from, to)).catch(() => [] as any[])
         ]);
 
-        const topicIds = topics.map(t => t.id);
+        const topicsBySubject = groupById(topics, t => t.subject_id);
+        const childrenByTopic = groupById(allSubtopics, s => s.topic_id);
+        const progressByTopic = new Map(progress.map(p => [p.topic_id, p]));
+        const partners = new Map(members.filter(m => m.role === 'partner').map(m => [m.subject_id, m]));
 
         // Collect partner user IDs to fetch their display names and progress
         const partnerUserIds = new Set<string>();
@@ -73,7 +78,7 @@ export class TopicsService {
         for (const sub of subjects) {
             const isOwner = sub.user_id === userId;
             if (isOwner) {
-                const partnerMember = members.find((m: any) => m.subject_id === sub.id && m.role === 'partner');
+                const partnerMember = partners.get(sub.id);
                 if (partnerMember) {
                     partnerUserIds.add(partnerMember.user_id);
                     subjectPartnerMap.set(sub.id, { partnerId: partnerMember.user_id, role: 'partner' });
@@ -89,20 +94,25 @@ export class TopicsService {
         const partnerProfileMap = new Map<string, string>();
         const partnerProgressMap = new Map<string, boolean>();
 
-        if (partnerUserIds.size > 0 && topicIds.length > 0) {
+        const partnerByTopic = new Map<string, string>();
+        for (const topic of topics) {
+            const partner = subjectPartnerMap.get(topic.subject_id);
+            if (partner) partnerByTopic.set(topic.id, partner.partnerId);
+        }
+        if (partnerUserIds.size > 0) {
             const partnerIds = Array.from(partnerUserIds);
             const [profilesRes, partnerProgress] = await Promise.all([
                 supabase.rpc('get_partner_profiles', { p_partner_ids: partnerIds }),
                 // The topic ids go in small groups: a long list makes the request address too
                 // long and the whole request fails.
-                fetchAllRowsForIds<any>(topicIds, (idChunk, from, to) => supabase
+                fetchAllRowsForIds<any>([...partnerByTopic.keys()], (idChunk, from, to) => supabase
                     .from('user_progress')
                     .select('user_id, topic_id, completed', { count: 'exact' })
-                    .in('user_id', partnerIds)
+                    .in('user_id', [...new Set(idChunk.map(id => partnerByTopic.get(id)!))])
                     .in('topic_id', idChunk)
                     .order('user_id', { ascending: true })
                     .order('topic_id', { ascending: true })
-                    .range(from, to)).catch(() => [] as any[])
+                    .range(from, to), 50).catch(() => [] as any[])
             ]);
 
             for (const p of (profilesRes.data ?? [])) {
@@ -124,11 +134,10 @@ export class TopicsService {
                 role: partnerInfo.role
             } : null;
 
-            const subTopics: TopicWithProgress[] = topics
-                .filter(t => t.subject_id === sub.id)
+            const subTopics: TopicWithProgress[] = (topicsBySubject.get(sub.id) ?? [])
                 .map(t => {
-                    const p = progress.find(pr => pr.topic_id === t.id);
-                    const topicSubtopics = allSubtopics.filter(st => st.topic_id === t.id);
+                    const p = progressByTopic.get(t.id);
+                    const topicSubtopics = childrenByTopic.get(t.id) ?? [];
                     const partnerDone = isShared ? partnerProgressMap.get(`${partnerInfo.partnerId}_${t.id}`) ?? false : undefined;
 
                     return {
@@ -202,17 +211,12 @@ export class TopicsService {
 
     async updateTopicsOrder(orderedTopics: Topic[]): Promise<void> {
         this.cacheService.incrementDbCall('updateTopicsOrder');
-        const updates = orderedTopics.map((t, index) =>
-            supabase
-                .from('topics')
-                .update({ order: index })
-                .eq('id', t.id)
-        );
-        const results = await Promise.all(updates);
-        for (const res of results) {
-            if (res.error) throw res.error;
-        }
-
+        if (!orderedTopics.length) return;
+        const { error } = await supabase.rpc('reorder_items', {
+            p_kind: 'topics',
+            p_ids: orderedTopics.map(item => item.id)
+        });
+        if (error) throw error;
         this.cacheService.clearSubjects();
     }
 

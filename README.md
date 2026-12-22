@@ -139,6 +139,7 @@ Run the SQL files in the Supabase SQL editor. They are safe to run more than onc
 | --- | --- |
 | `supabase_migration.sql` | New installs: creates `activity_logs` with Row Level Security |
 | `supabase_migration_activity_daily.sql` | After the one above, on new and existing installs: makes `tasks_completed` a per-day count and converts old rows |
+| `supabase_migration_reorder_items.sql` | Run before deploying batched reordering. Requires UUID IDs, integer order columns and existing read/update policies on subjects and topics. |
 | `supabase_migration_subtopic_progress.sql` | Run after the weekly review migration and before deploying the subtopic changes. Installs the transactional `change_subtopic` function. |
 | `supabase_migration_weekly_review.sql` | Run before deploying the weekly changes. Requires the existing progress, topics, weekly goals and reviews tables. Adds a completion timestamp, trigger and transactional review function. |
 | `supabase_migration_restore_function.sql` | New and existing installs, **before** deploying the app: creates the `restore_user_data` function that makes backup restore all-or-nothing, and adds the missing delete policy on `activity_logs`. Run after the per-day and weekly migrations. Reapply on existing projects so restored topics retain completion dates. |
@@ -149,6 +150,10 @@ Run the SQL files in the Supabase SQL editor. They are safe to run more than onc
 > **Heads up:** this repository only ships SQL for `activity_logs` and the Google token table. The other tables (`profiles`, `subjects`, `topics`, `subtopics`, `user_progress`, `weekly_goals`, `weekly_reviews`, `topic_media`, `subject_invites`, `subject_members`) and the sharing functions (`get_invite_preview`, `join_subject_by_code`, `get_partner_profiles`) are not included yet. A brand-new Supabase project therefore cannot be fully set up from this repo alone. Exporting the full schema into the repo is still to do.
 
 ---
+
+### Batch reordering
+
+Test `reorder_items` in a staging project before deploying the client. As an authenticated user, reorder topics within one subject and then reorder subjects. Verify each drag sends one RPC and the order persists after refresh. Check a shared list too. If a required change is blocked by the existing policies, the entire reorder should roll back. Test duplicate IDs and mixed-subject topic IDs and verify that neither changes existing positions.
 
 ### Subtopic progress rollout
 
