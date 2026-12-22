@@ -191,7 +191,7 @@
                     </div>
                     }
                     <div class="flex-1 min-w-0">
-                        <app-topic-item [topic]="topic" [isOpen]="expandedTopicId() === topic.id" [subjectName]="sub.name"
+                        <app-topic-item [topic]="topic" [flushDraft]="flushDraft" [isOpen]="expandedTopicId() === topic.id" [subjectName]="sub.name"
                             [partnerName]="sub.partner?.display_name"
                             (toggleOpen)="onToggleTopic($event)" (progressChanged)="onProgressChanged($event)"
                             (topicEdited)="onTopicEdited($event)" (topicDeleted)="onTopicDeleted($event)"

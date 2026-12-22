@@ -122,6 +122,15 @@ describe('TopicItemComponent: notes save label', () => {
         expect(component.saveStatus()).toBe('saving');
     });
 
+    it('flushes unsent typing when navigation destroys the editor', () => {
+        const flush = vi.fn();
+        fixture.componentRef.setInput('flushDraft', flush);
+        component.localNotes = 'last edit';
+        component.onNotesInput();
+        fixture.destroy();
+        expect(flush).toHaveBeenCalledWith('t1', 'last edit');
+    });
+
     it('saves when you leave the notes box with unsaved typing', () => {
         component.localNotes = 'quick';
         component.onNotesInput();

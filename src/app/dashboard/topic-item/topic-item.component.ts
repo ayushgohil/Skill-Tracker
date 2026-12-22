@@ -36,13 +36,9 @@ function ensureQuillPlugins() {
     return quillInitPromise;
 }
 
-export interface ProgressChange {
-    topicId: string;
-    completed: boolean;
-    notes: string;
-    /** Called with the real result of the save, so the "Saved" label can tell the truth. */
-    onResult?: (saved: boolean) => void;
-}
+export type ProgressChange =
+    | { topicId: string; completed: boolean; notes?: never; onResult?: never }
+    | { topicId: string; notes: string; onResult?: (saved: boolean) => void };
 
 export interface TopicEditEvent {
     topicId: string;
@@ -83,6 +79,8 @@ export class TopicItemComponent implements OnDestroy, OnInit {
     // ── Signal outputs ────────────────────────────────
     toggleOpen = output<string>();
     progressChanged = output<ProgressChange>();
+    // Output subscriptions may already be cleaned up during view destruction.
+    flushDraft = input<(topicId: string, notes: string) => void>();
     topicEdited = output<TopicEditEvent>();
     topicDeleted = output<string>();
     subtopicToggled = output<SubtopicToggleEvent>();
@@ -221,6 +219,8 @@ export class TopicItemComponent implements OnDestroy, OnInit {
         TopicItemComponent.openTopics.delete(this);
         if (TopicItemComponent.lastActive === this) TopicItemComponent.lastActive = undefined;
         this.notesSubscription?.unsubscribe();
+        if (this.notesDirty) this.flushDraft()?.(this.topic().id, this.localNotes ?? '');
+        this.saveSeq++;
         if (this.savedTimeout) clearTimeout(this.savedTimeout);
         // If the topic goes away while full screen is open, the section was moved to <body>
         // and Angular would leave it behind, so clean it up.
@@ -373,8 +373,7 @@ export class TopicItemComponent implements OnDestroy, OnInit {
         if (this.hasSubtopics()) return;
         this.progressChanged.emit({
             topicId: this.topic().id,
-            completed: !this.topic().completed,
-            notes: this.topic().notes
+            completed: !this.topic().completed
         });
     }
 
@@ -386,6 +385,14 @@ export class TopicItemComponent implements OnDestroy, OnInit {
             event.preventDefault();
             event.stopPropagation();
             window.open(anchor.href, '_blank');
+        }
+    }
+
+    @HostListener('window:beforeunload', ['$event'])
+    warnIfUnsaved(event: BeforeUnloadEvent) {
+        if (this.notesDirty || this.saveStatus() === 'saving' || this.saveStatus() === 'failed') {
+            event.preventDefault();
+            event.returnValue = true;
         }
     }
 
@@ -420,8 +427,7 @@ export class TopicItemComponent implements OnDestroy, OnInit {
 
         this.progressChanged.emit({
             topicId: this.topic().id,
-            completed: this.topic().completed,
-            notes: this.localNotes,
+            notes: this.localNotes ?? '',
             onResult: saved => this.onNoteSaveResult(seq, saved)
         });
     }

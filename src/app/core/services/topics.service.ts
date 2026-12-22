@@ -236,24 +236,35 @@ export class TopicsService {
         this.cacheService.clearSubjects();
     }
 
-    async upsertProgress(topicId: string, completed: boolean, notes: string): Promise<void> {
-        this.cacheService.incrementDbCall('upsertProgress');
-        const userId = await this.auth.ensureUserId();
-        const { error } = await supabase
-            .from('user_progress')
-            .upsert({
+    // Reserve the position before awaiting authentication. A rejected write must
+    // still reach its caller without blocking the next edit for this topic.
+    private readonly pendingWrites = new Map<string, Promise<void>>();
+
+    upsertProgress(topicId: string, change: { notes: string } | { completed: boolean }): Promise<void> {
+        const userId = this.auth.currentUser()?.id;
+        if (!userId) return Promise.reject(new Error('Sign in before saving progress.'));
+        const key = `${userId}:${topicId}`;
+        const previous = this.pendingWrites.get(key) ?? Promise.resolve();
+        const write = previous.then(async () => {
+            if (this.auth.currentUser()?.id !== userId) throw new Error('Account changed before saving.');
+            this.cacheService.incrementDbCall('upsertProgress');
+            // Only update the edited column. A checkbox may hold an older copy of the notes.
+            const { error } = await supabase.from('user_progress').upsert({
                 user_id: userId,
                 topic_id: topicId,
-                completed,
-                notes,
+                ...change,
                 updated_at: new Date().toISOString()
             }, { onConflict: 'user_id,topic_id' });
-        if (error) throw error;
-        
-        this.cacheService.clearSubjects();
+            if (error) throw error;
+            this.cacheService.clearSubjects();
+            if ('completed' in change) void this.activityService.syncActivity();
+        });
 
-        // Sync activity after every toggle — syncActivity recomputes today's count from the DB,
-        // so it's idempotent and accurate regardless of how many times a topic is toggled.
-        this.activityService.syncActivity();
+        const release = () => {
+            if (this.pendingWrites.get(key) === tail) this.pendingWrites.delete(key);
+        };
+        const tail = write.then(release, release);
+        this.pendingWrites.set(key, tail);
+        return write;
     }
 }

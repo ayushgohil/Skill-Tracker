@@ -72,9 +72,22 @@ describe('SubjectDetailComponent: failed saves and undo', () => {
     });
 
     describe('ticking a topic', () => {
+        it('ignores a stale retry after a newer note is saved', async () => {
+            component.topics.set([topic('t1')]);
+            topicsService['upsertProgress'].mockRejectedValueOnce(new Error('offline'));
+            component.onProgressChanged({ topicId: 't1', notes: 'old' });
+            await vi.advanceTimersByTimeAsync(0);
+            const retry = errorToast()!.action!.handler;
+            component.onProgressChanged({ topicId: 't1', notes: 'latest' });
+            await vi.advanceTimersByTimeAsync(0);
+            retry();
+            expect(current('t1').notes).toBe('latest');
+            expect(topicsService['upsertProgress']).toHaveBeenCalledTimes(2);
+        });
+
         it('keeps the tick when the save works', async () => {
             component.topics.set([topic('t1')]);
-            component.onProgressChanged({ topicId: 't1', completed: true, notes: '' });
+            component.onProgressChanged({ topicId: 't1', completed: true });
             await vi.advanceTimersByTimeAsync(0);
 
             expect(current('t1').completed).toBe(true);
@@ -85,7 +98,7 @@ describe('SubjectDetailComponent: failed saves and undo', () => {
             topicsService['upsertProgress'].mockRejectedValueOnce(new Error('offline'));
             component.topics.set([topic('t1')]);
 
-            component.onProgressChanged({ topicId: 't1', completed: true, notes: '' });
+            component.onProgressChanged({ topicId: 't1', completed: true });
             await vi.advanceTimersByTimeAsync(0);
 
             expect(current('t1').completed).toBe(false);
@@ -97,7 +110,7 @@ describe('SubjectDetailComponent: failed saves and undo', () => {
             topicsService['upsertProgress'].mockRejectedValueOnce(new Error('offline'));
             component.topics.set([topic('t1', { notes: 'old' })]);
 
-            component.onProgressChanged({ topicId: 't1', completed: false, notes: 'my long new notes' });
+            component.onProgressChanged({ topicId: 't1', notes: 'my long new notes' });
             await vi.advanceTimersByTimeAsync(0);
 
             expect(current('t1').notes).toBe('my long new notes');
@@ -107,7 +120,7 @@ describe('SubjectDetailComponent: failed saves and undo', () => {
         it('Retry saves again and keeps the tick when it works this time', async () => {
             topicsService['upsertProgress'].mockRejectedValueOnce(new Error('offline'));
             component.topics.set([topic('t1')]);
-            component.onProgressChanged({ topicId: 't1', completed: true, notes: 'n' });
+            component.onProgressChanged({ topicId: 't1', completed: true });
             await vi.advanceTimersByTimeAsync(0);
             expect(current('t1').completed).toBe(false);
 
@@ -115,7 +128,7 @@ describe('SubjectDetailComponent: failed saves and undo', () => {
             await vi.advanceTimersByTimeAsync(0);
 
             expect(topicsService['upsertProgress']).toHaveBeenCalledTimes(2);
-            expect(topicsService['upsertProgress']).toHaveBeenLastCalledWith('t1', true, 'n');
+            expect(topicsService['upsertProgress']).toHaveBeenLastCalledWith('t1', { completed: true });
             expect(current('t1').completed).toBe(true);
         });
 
@@ -123,13 +136,13 @@ describe('SubjectDetailComponent: failed saves and undo', () => {
             const onResult = vi.fn();
             topicsService['upsertProgress'].mockResolvedValueOnce(undefined);
             component.topics.set([topic('t1')]);
-            component.onProgressChanged({ topicId: 't1', completed: false, notes: 'a', onResult });
+            component.onProgressChanged({ topicId: 't1', notes: 'a', onResult });
             await vi.advanceTimersByTimeAsync(0);
             expect(onResult).toHaveBeenCalledTimes(1);
             expect(onResult).toHaveBeenLastCalledWith(true);
 
             topicsService['upsertProgress'].mockRejectedValueOnce(new Error('offline'));
-            component.onProgressChanged({ topicId: 't1', completed: false, notes: 'b', onResult });
+            component.onProgressChanged({ topicId: 't1', notes: 'b', onResult });
             await vi.advanceTimersByTimeAsync(0);
             expect(onResult).toHaveBeenCalledTimes(2);
             expect(onResult).toHaveBeenLastCalledWith(false);
@@ -140,7 +153,7 @@ describe('SubjectDetailComponent: failed saves and undo', () => {
             TestBed.inject(NetworkStatusService).online.set(false);
             component.topics.set([topic('t1')]);
 
-            component.onProgressChanged({ topicId: 't1', completed: true, notes: '' });
+            component.onProgressChanged({ topicId: 't1', completed: true });
             await vi.advanceTimersByTimeAsync(0);
 
             expect(errorToast()?.message).toBe("You're offline, so we couldn't save your progress.");

@@ -183,7 +183,10 @@ export class SubjectDetailComponent implements OnInit, OnDestroy {
         document.addEventListener('click', this.clickOutsideHandler);
     }
 
+    private destroyed = false;
+
     ngOnDestroy() {
+        this.destroyed = true;
         document.removeEventListener('click', this.clickOutsideHandler);
     }
 
@@ -252,7 +255,7 @@ export class SubjectDetailComponent implements OnInit, OnDestroy {
         if (topic) {
             // Only allow space-toggle if no subtopics
             if (topic.subtopics.length > 0) return;
-            this.onProgressChanged({ topicId: openId, completed: !topic.completed, notes: topic.notes });
+            this.onProgressChanged({ topicId: openId, completed: !topic.completed });
             this.toast.info(`${topic.completed ? 'Marked incomplete' : 'Marked complete'}`);
         }
     }
@@ -279,27 +282,44 @@ export class SubjectDetailComponent implements OnInit, OnDestroy {
     }
 
     // ── Progress (optimistic, no reload) ──────────────
-    onProgressChanged(event: ProgressChange) {
-        const previousCompleted = this.topics().find(t => t.id === event.topicId)?.completed ?? false;
+    private readonly latestChanges = new Map<string, ProgressChange>();
 
-        // 1. Optimistic signal update
+    readonly flushDraft = (topicId: string, notes: string) => {
+        if (this.topics().some(t => t.id === topicId)) this.onProgressChanged({ topicId, notes });
+    };
+
+    onProgressChanged(event: ProgressChange) {
+        const topic = this.topics().find(t => t.id === event.topicId);
+        if (!topic) return;
+        const change = 'completed' in event ? { completed: event.completed } : { notes: event.notes };
+        const key = event.topicId + ('completed' in event ? ':tick' : ':notes');
+        this.latestChanges.set(key, event);
         this.topics.update(topics => topics.map(t =>
-            t.id === event.topicId ? { ...t, completed: event.completed, notes: event.notes } : t
+            t.id === event.topicId ? { ...t, ...change } : t
         ));
 
-        // 2. Fire-and-forget background save
-        this.topicsService.upsertProgress(event.topicId, event.completed, event.notes)
-            .then(() => event.onResult?.(true))
+        this.topicsService.upsertProgress(event.topicId, change)
+            .then(() => {
+                if (this.latestChanges.get(key) === event) this.latestChanges.delete(key);
+                event.onResult?.(true);
+            })
             .catch(() => {
                 event.onResult?.(false);
-                // Undo only the tick. Never throw away notes the user has typed.
-                this.topics.update(topics => topics.map(t =>
-                    t.id === event.topicId ? { ...t, completed: previousCompleted } : t
-                ));
-                this.saveFailed(
-                    event.completed !== previousCompleted ? 'save your progress' : 'save your notes',
-                    () => this.onProgressChanged(event)
-                );
+                if (this.latestChanges.get(key) !== event) return;
+                if ('completed' in event) {
+                    this.topics.update(topics => topics.map(t =>
+                        t.id === event.topicId ? { ...t, completed: topic.completed } : t
+                    ));
+                }
+                const action = 'completed' in event ? 'save your progress' : 'save your notes';
+                // The editor's inline Retry reads the current draft, unlike a stale toast.
+                if (this.destroyed || event.onResult) {
+                    this.toast.error(this.network.describeFailure(action));
+                    return;
+                }
+                this.saveFailed(action, () => {
+                    if (!this.destroyed && this.latestChanges.get(key) === event) this.onProgressChanged(event);
+                });
             });
     }
 
