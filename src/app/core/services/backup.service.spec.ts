@@ -120,7 +120,7 @@ describe('BackupService.exportAllUserData: every row, not just the first 1000', 
 
     it('rejects a prematurely empty page', async () => {
         fakeDb.shortTable = 'topics';
-        await expect(service.exportAllUserData()).rejects.toThrow(/Incomplete backup of topics/);
+        await expect(service.exportAllUserData()).rejects.toThrow(/^Incomplete query result$/);
     });
 
     it('accepts genuinely empty tables and rejects missing ones', async () => {
