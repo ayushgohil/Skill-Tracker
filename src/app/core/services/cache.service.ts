@@ -46,11 +46,6 @@ export class CacheService {
     }
   }
 
-  clearWeekly(): void {
-    this.cache.delete('weekly_starred_topics');
-    this.cache.delete('weekly_review_due');
-  }
-
   incrementDbCall(operation: string) {
     this.dbCallCount++;
   }

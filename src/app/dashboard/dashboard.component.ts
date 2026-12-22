@@ -231,28 +231,16 @@ export class DashboardComponent implements OnInit {
     }
 
     private async loadWeeklyData() {
-        const cachedDue = this.cacheService.get('weekly_review_due');
-        const cachedStarred = this.cacheService.get('weekly_starred_topics');
-        const cachedLogs = this.cacheService.get('recent_activity_logs');
-
-        if (cachedDue !== undefined && cachedDue !== null && cachedStarred && cachedLogs) {
-            this.reviewDue.set(cachedDue);
-            this.starredTopics.set(cachedStarred);
-            this.calculateStreak(cachedLogs);
-            this.loadingWeekly.set(false);
-            return;
-        }
-
         try {
             const [isDue, starred, logs] = await Promise.all([
                 this.weeklyService.isReviewDue(),
-                this.weeklyService.getAllStarredTopics(),
+                this.weeklyService.getCurrentStarredTopics(),
                 // Use getRecentActivityLogs() instead of getActivityLogsForYear() so that
                 // cross-year streaks (e.g. Dec 31 → Jan 1) are calculated correctly (Bug #3 fix)
                 this.activityService.getRecentActivityLogs().catch(() => [] as ActivityLog[])
             ]);
             this.reviewDue.set(isDue);
-            this.starredTopics.set(starred);
+            this.starredTopics.set(starred.filter(topic => !topic.completed));
             this.calculateStreak(logs);
         } catch {
             // Non-critical — silently ignore

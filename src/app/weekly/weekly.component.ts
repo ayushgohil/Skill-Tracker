@@ -76,22 +76,19 @@ export class WeeklyComponent implements OnInit {
 
     async ngOnInit() {
         try {
-            const [completed, incomplete, subjectsWithTopics] = await Promise.all([
+            const [completed, incomplete, subjectsWithTopics, focus] = await Promise.all([
                 this.weeklyService.getCompletedThisWeek(),
                 this.weeklyService.getIncompleteTopicsAllSubjects(),
-                this.topicsService.getSubjectsWithTopics()
+                this.topicsService.getSubjectsWithTopics(),
+                this.weeklyService.getCurrentStarredTopics()
             ]);
 
             this.completedThisWeek.set(completed);
             this.allIncompleteTopics.set(incomplete);
             this.weakestSubject.set(this.weeklyService.getWeakestSubject(subjectsWithTopics));
 
-            // Pre-select already-starred topics
-            const preSelected = new Set<string>();
-            for (const t of incomplete) {
-                if (t.starred) preSelected.add(t.id);
-            }
-            this.selectedTopicIds.set(preSelected);
+            const available = new Set(incomplete.map(t => t.id));
+            this.selectedTopicIds.set(new Set(focus.map(t => t.id).filter(id => available.has(id))));
         } catch {
             this.toast.error('Failed to load weekly review data.');
         } finally {
@@ -120,6 +117,7 @@ export class WeeklyComponent implements OnInit {
     }
 
     async submitReview() {
+        if (this.saving() || !this.canSubmit()) return;
         this.saving.set(true);
         try {
             await this.weeklyService.saveWeeklyReview([...this.selectedTopicIds()]);
