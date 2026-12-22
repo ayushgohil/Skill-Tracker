@@ -63,9 +63,9 @@ describe('fetchAllRows', () => {
         await expect(fetchAllRows(page)).rejects.toThrow('network down');
     });
 
-    it('stops if the server returns nothing even though it promised more', async () => {
+    it('rejects a truncated result instead of caching it', async () => {
         const page = async (): Promise<PageResult> => ({ data: [], error: null, count: 50 });
-        expect(await fetchAllRows(page)).toEqual([]);
+        await expect(fetchAllRows(page)).rejects.toThrow('Incomplete query result');
     });
 });
 
@@ -89,6 +89,21 @@ describe('fetchAllRowsForIds', () => {
         page.mockClear();
         expect(await fetchAllRowsForIds([], page)).toEqual([]);
         expect(page).not.toHaveBeenCalled();
+    });
+
+    it('limits simultaneous groups and preserves group order', async () => {
+        let active = 0;
+        let peak = 0;
+        const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
+        const rows = await fetchAllRowsForIds<string>(ids, async chunk => {
+            peak = Math.max(peak, ++active);
+            if (chunk[0] === 'a') await Promise.resolve();
+            await Promise.resolve();
+            active--;
+            return { data: chunk, count: chunk.length, error: null };
+        }, 1);
+        expect(peak).toBe(3);
+        expect(rows).toEqual(ids);
     });
 
     it('pages inside each group too', async () => {

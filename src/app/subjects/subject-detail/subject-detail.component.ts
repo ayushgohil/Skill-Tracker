@@ -193,9 +193,10 @@ export class SubjectDetailComponent implements OnInit, OnDestroy {
     async load(force = false) {
         this.loading.set(true);
         try {
+            const header = this.subjectsService.getSubjectById(this.subjectId, force);
             const [subject, topics] = await Promise.all([
-                this.subjectsService.getSubjectById(this.subjectId, force),
-                this.subjectsService.getTopicsForSubject(this.subjectId, force)
+                header,
+                this.subjectsService.getTopicsForSubject(this.subjectId, force, header)
             ]);
             this.subject.set(subject);
             this.topics.set(this.withoutPendingDeletes(topics));

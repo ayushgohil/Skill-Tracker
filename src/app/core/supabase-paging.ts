@@ -24,6 +24,7 @@ export async function fetchAllRows<T = any>(
     page: (from: number, to: number) => PromiseLike<PageResult>,
     pageSize: number = PAGE_SIZE
 ): Promise<T[]> {
+    if (!Number.isSafeInteger(pageSize) || pageSize < 1) throw new Error('Invalid page size');
     const rows: T[] = [];
     let total: number | null = null;
 
@@ -35,13 +36,17 @@ export async function fetchAllRows<T = any>(
 
         const batch = (res.data ?? []) as T[];
         rows.push(...batch);
-        if (typeof res.count === 'number') total = res.count;
+        if (typeof res.count === 'number') {
+            if (total !== null && res.count !== total) throw new Error('Row count changed during pagination');
+            total = res.count;
+        }
 
         if (batch.length === 0) break;
         // Even if the server sends fewer rows than asked for (a lower max-rows setting),
         // keep going until the known total is reached.
         if (total !== null ? rows.length >= total : batch.length < pageSize) break;
     }
+    if (total !== null && rows.length !== total) throw new Error('Incomplete query result');
     return rows;
 }
 
@@ -51,11 +56,20 @@ export async function fetchAllRowsForIds<T = any>(
     page: (idChunk: string[], from: number, to: number) => PromiseLike<PageResult>,
     chunkSize: number = ID_CHUNK_SIZE
 ): Promise<T[]> {
+    if (!Number.isSafeInteger(chunkSize) || chunkSize < 1) throw new Error('Invalid chunk size');
     const unique = Array.from(new Set(ids));
     const all: T[] = [];
-    for (let i = 0; i < unique.length; i += chunkSize) {
-        const chunk = unique.slice(i, i + chunkSize);
-        all.push(...await fetchAllRows<T>((from, to) => page(chunk, from, to)));
+    // Bound parallel requests while preserving the original order of the ID groups.
+    const concurrency = 3;
+    for (let i = 0; i < unique.length; i += chunkSize * concurrency) {
+        const requests: Promise<T[]>[] = [];
+        for (let offset = i; offset < Math.min(unique.length, i + chunkSize * concurrency); offset += chunkSize) {
+            const chunk = unique.slice(offset, offset + chunkSize);
+            requests.push(fetchAllRows<T>((from, to) => page(chunk, from, to)));
+        }
+        for (const group of await Promise.all(requests)) {
+            for (const row of group) all.push(row);
+        }
     }
     return all;
 }

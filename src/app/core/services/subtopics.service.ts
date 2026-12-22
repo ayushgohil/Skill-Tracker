@@ -1,3 +1,4 @@
+import { fetchAllRows } from '../supabase-paging';
 // src/app/core/services/subtopics.service.ts
 import { Injectable } from '@angular/core';
 import { supabase } from '../supabase.client';
@@ -17,12 +18,12 @@ export class SubtopicsService {
         if (cached) return cached;
 
         this.cacheService.incrementDbCall('getSubtopicsForTopic');
-        const { data, error } = await supabase
+        const data = await fetchAllRows<Subtopic>((from, to) => supabase
             .from('subtopics')
-            .select('*')
+            .select('*', { count: 'exact' })
             .eq('topic_id', topicId)
-            .order('order', { ascending: true });
-        if (error) throw error;
+            .order('order', { ascending: true })
+            .order('id').range(from, to));
 
         this.cacheService.set(cacheKey, data as Subtopic[]);
         return data as Subtopic[];

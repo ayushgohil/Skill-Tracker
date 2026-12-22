@@ -1,7 +1,8 @@
 // src/app/core/services/subjects.service.ts
 import { Injectable } from '@angular/core';
 import { supabase } from '../supabase.client';
-import { fetchAllRowsForIds } from '../supabase-paging';
+import { groupById } from '../utils/topic-index';
+import { fetchAllRows, fetchAllRowsForIds } from '../supabase-paging';
 import { Subject, TopicWithProgress, Subtopic } from '../models';
 import { CacheService } from './cache.service';
 import { AuthService } from './auth.service';
@@ -17,12 +18,12 @@ export class SubjectsService {
         if (cached) return cached;
 
         this.cacheService.incrementDbCall('getAllSubjects');
-        const { data, error } = await supabase
+        const data = await fetchAllRows<Subject>((from, to) => supabase
             .from('subjects')
-            .select('*')
+            .select('*', { count: 'exact' })
             .order('order', { ascending: true, nullsFirst: false })
-            .order('created_at', { ascending: true });
-        if (error) throw error;
+            .order('created_at', { ascending: true })
+            .order('id').range(from, to));
         
         this.cacheService.set(cacheKey, data as Subject[]);
         return data as Subject[];
@@ -93,7 +94,7 @@ export class SubjectsService {
         return enrichedSubject;
     }
 
-    async getTopicsForSubject(subjectId: string, forceRefresh = false): Promise<TopicWithProgress[]> {
+    async getTopicsForSubject(subjectId: string, forceRefresh = false, subjectRequest?: Promise<Subject>): Promise<TopicWithProgress[]> {
         const cacheKey = `topics_for_subject_${subjectId}`;
         if (!forceRefresh) {
             const cached = this.cacheService.get(cacheKey);
@@ -103,13 +104,13 @@ export class SubjectsService {
         const userId = await this.auth.ensureUserId();
 
         this.cacheService.incrementDbCall('getTopicsForSubject');
-        const { data: topics, error: topErr } = await supabase
+        const topics = await fetchAllRows<any>((from, to) => supabase
             .from('topics')
-            .select('*')
+            .select('*', { count: 'exact' })
             .eq('subject_id', subjectId)
             .order('order', { ascending: true, nullsFirst: false })
-            .order('created_at', { ascending: true });
-        if (topErr) throw topErr;
+            .order('created_at', { ascending: true })
+            .order('id').range(from, to));
 
         const topicIds = (topics ?? []).map(t => t.id);
         let progress: any[] = [];
@@ -117,12 +118,12 @@ export class SubjectsService {
         let partnerProgressMap = new Map<string, { completed: boolean; notes: string }>();
 
         if (topicIds.length > 0) {
-            // Batch-fetch progress, subtopics, subject info, and partner membership in PARALLEL
-            const [progRows, subRows, subjectRes, partnerMemberRes] = await Promise.all([
+            // Reuse the subject header request, which already resolves partner membership.
+            const [progRows, subRows, subject] = await Promise.all([
                 // Ids go in small groups and rows come page by page (see supabase-paging.ts)
                 fetchAllRowsForIds<any>(topicIds, (idChunk, from, to) => supabase
                     .from('user_progress')
-                    .select('*', { count: 'exact' })
+                    .select('topic_id, completed, notes', { count: 'exact' })
                     .eq('user_id', userId)
                     .in('topic_id', idChunk)
                     .order('topic_id', { ascending: true })
@@ -134,54 +135,37 @@ export class SubjectsService {
                     .order('order', { ascending: true })
                     .order('id', { ascending: true })
                     .range(from, to)),
-                supabase
-                    .from('subjects')
-                    .select('user_id')
-                    .eq('id', subjectId)
-                    .single(),
-                supabase
-                    .from('subject_members')
-                    .select('user_id')
-                    .eq('subject_id', subjectId)
-                    .eq('role', 'partner')
-                    .maybeSingle()
+                subjectRequest ?? this.getSubjectById(subjectId, forceRefresh)
             ]);
 
             progress = progRows;
-            // Chunks are read one after another, so put the subtopics back in their saved order
-            allSubtopics = subRows.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+            // Each topic belongs to one sorted ID group.
+            allSubtopics = subRows;
 
-            const subjectData = subjectRes.data;
-            if (subjectData) {
-                let partnerUserId: string | null = null;
-                if (subjectData.user_id === userId) {
-                    if (partnerMemberRes.data) partnerUserId = partnerMemberRes.data.user_id;
-                } else {
-                    partnerUserId = subjectData.user_id;
-                }
+            const partnerUserId = subject.partner?.id;
+            if (partnerUserId) {
+                const partnerProgs = await fetchAllRowsForIds<any>(topicIds, (idChunk, from, to) => supabase
+                    .from('user_progress')
+                    .select('topic_id, completed, notes', { count: 'exact' })
+                    .eq('user_id', partnerUserId)
+                    .in('topic_id', idChunk)
+                    .order('topic_id', { ascending: true })
+                    .range(from, to)).catch(() => [] as any[]);
 
-                if (partnerUserId) {
-                    const partnerProgs = await fetchAllRowsForIds<any>(topicIds, (idChunk, from, to) => supabase
-                        .from('user_progress')
-                        .select('topic_id, completed, notes', { count: 'exact' })
-                        .eq('user_id', partnerUserId)
-                        .in('topic_id', idChunk)
-                        .order('topic_id', { ascending: true })
-                        .range(from, to)).catch(() => [] as any[]);
-
-                    for (const pp of partnerProgs) {
-                        partnerProgressMap.set(pp.topic_id, {
-                            completed: !!pp.completed,
-                            notes: pp.notes || ''
-                        });
-                    }
+                for (const pp of partnerProgs) {
+                    partnerProgressMap.set(pp.topic_id, {
+                        completed: !!pp.completed,
+                        notes: pp.notes || ''
+                    });
                 }
             }
         }
 
-        const result = (topics ?? []).map(t => {
-            const p = progress.find(pr => pr.topic_id === t.id);
-            const topicSubtopics = allSubtopics.filter(st => st.topic_id === t.id);
+        const childrenByTopic = groupById(allSubtopics, s => s.topic_id);
+        const progressByTopic = new Map(progress.map(p => [p.topic_id, p]));
+        const result = topics.map(t => {
+            const p = progressByTopic.get(t.id);
+            const topicSubtopics = childrenByTopic.get(t.id) ?? [];
             const partnerP = partnerProgressMap.get(t.id);
 
             return {
@@ -235,17 +219,12 @@ export class SubjectsService {
 
     async updateSubjectsOrder(orderedSubjects: Subject[]): Promise<void> {
         this.cacheService.incrementDbCall('updateSubjectsOrder');
-        const updates = orderedSubjects.map((s, index) =>
-            supabase
-                .from('subjects')
-                .update({ order: index })
-                .eq('id', s.id)
-        );
-        const results = await Promise.all(updates);
-        for (const res of results) {
-            if (res.error) throw res.error;
-        }
-
+        if (!orderedSubjects.length) return;
+        const { error } = await supabase.rpc('reorder_items', {
+            p_kind: 'subjects',
+            p_ids: orderedSubjects.map(item => item.id)
+        });
+        if (error) throw error;
         this.cacheService.clear('subjects_all');
         this.cacheService.clear('subjects_with_topics');
     }

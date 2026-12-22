@@ -159,7 +159,16 @@ export class MediaGalleryComponent implements OnInit, OnDestroy {
                 if (!items.some(item => item.id === id)) this.releaseThumb(id);
             }
             this.media.set(items);
-            items.filter(i => this.isImage(i.mime_type)).forEach(i => this.loadThumb(i));
+            // A paginated gallery may contain thousands of files. Bound Drive requests.
+            const images = items.filter(item => this.isImage(item.mime_type));
+            let next = 0;
+            const worker = async () => {
+                while (!this.destroyed && next < images.length) {
+                    const item = images[next++];
+                    if (this.media().includes(item) && !this.thumbnails()[item.id]) await this.loadThumb(item);
+                }
+            };
+            for (let i = 0; i < Math.min(4, images.length); i++) void worker();
 
             const initialMediaId = this.route?.snapshot?.queryParamMap?.get('media');
             if (initialMediaId && !this.lightboxOpen()) {
