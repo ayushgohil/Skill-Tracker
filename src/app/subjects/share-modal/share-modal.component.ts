@@ -52,7 +52,7 @@ import Swal from 'sweetalert2';
                                 <div class="text-sm font-medium truncate" style="color: var(--text-1)">
                                     {{ partner()!.display_name }}
                                 </div>
-                                <div class="text-xs truncate" style="color: var(--text-3)">
+                                <div class="text-xs text-pretty" style="color: var(--text-3)">
                                     {{ partner()!.role === 'owner' ? 'Created this subject' : 'Studying together with you' }}
                                 </div>
                             </div>
