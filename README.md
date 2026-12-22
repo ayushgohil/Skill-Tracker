@@ -191,6 +191,24 @@ supabase functions deploy delete-account
 
 ---
 
+## Continuous integration
+
+[Skill Tracker CI](.github/workflows/ci.yml) runs on pull requests targeting `main`, pushes to `main`, and manual runs from GitHub Actions. New commits cancel superseded runs. Two checks run independently with Node.js 24 and the committed npm lockfile.
+
+- **Production build** compiles Angular with production budgets and checks the HTML entry point, service worker manifest and PDF worker.
+- **Unit tests** generates the environment file and runs Angular's test suite once.
+
+Both jobs use placeholder Supabase values. They do not deploy the site or run database migrations. To reproduce in a **fresh checkout** with Node.js 24, run the following in Bash. The build regenerates `src/environments/environment.ts`, replacing any local settings.
+
+```bash
+export SUPABASE_URL=https://skilltracker.invalid SUPABASE_KEY=ci-placeholder-key
+npm ci
+npm run build -- --configuration production
+npm test -- --watch=false
+```
+
+---
+
 ## 🌐 Deployment
 
 The app builds as a static single-page site, so it can be hosted anywhere that serves `index.html` for every route (the repo includes `public/vercel.json` with that rewrite for Vercel).
