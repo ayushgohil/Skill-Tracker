@@ -21,6 +21,7 @@ export class GoogleDriveService {
     // ── In-memory token cache ──────────────────────────────────
     // Avoids calling the edge function on every Drive API request.
     // The cached token is cleared on page reload (it's just a variable).
+    private generation = 0;
     private cachedAccessToken: string | null = null;
     private tokenExpiresAt = 0; // epoch ms
 
@@ -41,6 +42,7 @@ export class GoogleDriveService {
      *  3. Call the google-token edge function to mint a fresh token via refresh token
      */
     async getAccessToken(): Promise<string | null> {
+        const generation = this.generation;
         // 1. Check in-memory cache (with 60s safety margin)
         if (this.cachedAccessToken && Date.now() < this.tokenExpiresAt - 60_000) {
             return this.cachedAccessToken;
@@ -51,6 +53,7 @@ export class GoogleDriveService {
         if (session?.provider_token) {
             // Verify it's actually valid by testing it
             const valid = await this.verifyToken(session.provider_token);
+            if (generation !== this.generation) return null;
             if (valid) {
                 this.cachedAccessToken = session.provider_token;
                 // provider_token from Supabase typically lasts ~1 hour
@@ -60,7 +63,7 @@ export class GoogleDriveService {
         }
 
         // 3. Call the edge function to get a fresh token via refresh token
-        return await this.refreshAccessToken();
+        return generation === this.generation ? this.refreshAccessToken() : null;
     }
 
     /**
@@ -69,6 +72,7 @@ export class GoogleDriveService {
      * and exchanges it with Google — no secrets on the frontend.
      */
     private async refreshAccessToken(): Promise<string | null> {
+        const generation = this.generation;
         try {
             const { data: { session } } = await supabase.auth.getSession();
             if (!session?.access_token) return null;
@@ -94,6 +98,7 @@ export class GoogleDriveService {
             }
 
             const data = await res.json();
+            if (generation !== this.generation) return null;
             this.cachedAccessToken = data.access_token;
             this.tokenExpiresAt = Date.now() + (data.expires_in ?? 3600) * 1000;
             return this.cachedAccessToken;
@@ -120,6 +125,9 @@ export class GoogleDriveService {
 
     /** Clear the in-memory token cache */
     clearCachedToken(): void {
+        this.generation++;
+        this.folderCache.clear();
+        this.revokeAllFileUrls();
         this.cachedAccessToken = null;
         this.tokenExpiresAt = 0;
         this.driveAccessStatus = null;
@@ -140,6 +148,7 @@ export class GoogleDriveService {
 
     // Find or create a folder by name under a parent (with caching)
     private async findOrCreateFolder(token: string, name: string, parentId?: string): Promise<string> {
+        const generation = this.generation;
         const cacheKey = `${parentId ?? 'root'}/${name}`;
         const cached = this.folderCache.get(cacheKey);
         if (cached && Date.now() < cached.expiresAt) {
@@ -161,7 +170,7 @@ export class GoogleDriveService {
         const data = await res.json();
         if (data.files?.length > 0) {
             const id = data.files[0].id;
-            this.folderCache.set(cacheKey, { id, expiresAt: Date.now() + GoogleDriveService.FOLDER_CACHE_TTL });
+            if (generation === this.generation) this.folderCache.set(cacheKey, { id, expiresAt: Date.now() + GoogleDriveService.FOLDER_CACHE_TTL });
             return id;
         }
 
@@ -175,7 +184,7 @@ export class GoogleDriveService {
         });
         if (!create.ok) throw new Error(`Drive folder creation failed: ${create.status}`);
         const folder = await create.json();
-        this.folderCache.set(cacheKey, { id: folder.id, expiresAt: Date.now() + GoogleDriveService.FOLDER_CACHE_TTL });
+        if (generation === this.generation) this.folderCache.set(cacheKey, { id: folder.id, expiresAt: Date.now() + GoogleDriveService.FOLDER_CACHE_TTL });
         return folder.id;
     }
 
@@ -211,12 +220,15 @@ export class GoogleDriveService {
             });
 
             xhr.addEventListener('load', () => {
-                if (xhr.status >= 200 && xhr.status < 300) {
+                try {
                     const result = JSON.parse(xhr.responseText);
+                    if (xhr.status < 200 || xhr.status >= 300 || !result?.id) {
+                        reject(new Error(result?.error?.message ?? 'Upload failed'));
+                        return;
+                    }
                     resolve({ fileId: result.id, fileName: result.name, mimeType: result.mimeType });
-                } else {
-                    const err = JSON.parse(xhr.responseText);
-                    reject(new Error(err.error?.message ?? 'Upload failed'));
+                } catch {
+                    reject(new Error('Invalid Drive upload response'));
                 }
             });
 
@@ -238,7 +250,10 @@ export class GoogleDriveService {
             `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`,
             { headers: { Authorization: `Bearer ${token}` } }
         );
-        if (!res.ok) throw new Error('Failed to fetch file');
+        if (!res.ok) {
+            if (res.status === 401) this.cachedAccessToken = null;
+            throw new Error(`DRIVE_HTTP_${res.status}`);
+        }
         let blob = await res.blob();
         // The type stored with the file is not trusted: a PDF is always opened as a PDF
         // (never as a web page), whatever the file claims to be.
@@ -248,7 +263,9 @@ export class GoogleDriveService {
 
     // Fetch file as a blob URL for display
     async getFileUrl(fileId: string, forceType?: string): Promise<string> {
+        const generation = this.generation;
         const blob = await this.getFileBlob(fileId, forceType);
+        if (generation !== this.generation) throw new Error('Drive session changed');
         const url = URL.createObjectURL(blob);
         this.activeBlobUrls.add(url);
         return url;
@@ -266,7 +283,10 @@ export class GoogleDriveService {
             `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`,
             { headers: { Authorization: `Bearer ${token}` } }
         );
-        if (!res.ok) throw new Error('Failed to fetch file');
+        if (!res.ok) {
+            if (res.status === 401) this.cachedAccessToken = null;
+            throw new Error(`DRIVE_HTTP_${res.status}`);
+        }
         const text = await res.text();
         return text.length > maxChars
             ? { text: text.slice(0, maxChars), truncated: true }
@@ -287,18 +307,20 @@ export class GoogleDriveService {
         this.activeBlobUrls.clear();
     }
 
-    async deleteFile(fileId: string): Promise<void> {
+    async setFileTrashed(fileId: string, trashed: boolean): Promise<void> {
         const token = await this.getAccessToken();
         if (!token) throw new Error('NO_DRIVE_ACCESS');
-
-        const res = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}`, {
-            method: 'DELETE',
-            headers: { Authorization: `Bearer ${token}` }
+        const res = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}`, {
+            method: 'PATCH',
+            headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ trashed })
         });
-        if (!res.ok && res.status !== 404) {
-            throw new Error(`Failed to delete file: ${res.status}`);
+        if (!res.ok) {
+            if (res.status === 401) this.cachedAccessToken = null;
+            throw new Error(`DRIVE_HTTP_${res.status}`);
         }
     }
+
     getDriveViewLink(fileId: string): string {
         return `https://drive.google.com/file/d/${fileId}/view`;
     }

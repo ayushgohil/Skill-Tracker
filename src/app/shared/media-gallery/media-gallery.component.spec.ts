@@ -41,6 +41,7 @@ describe('MediaGalleryComponent: PDF viewer & back-navigation state', () => {
             hasDriveAccess: vi.fn().mockResolvedValue(true),
             getFileBlob: vi.fn().mockResolvedValue(new Blob(['%PDF-1.4'], { type: 'application/pdf' })),
             getFileUrl: vi.fn().mockResolvedValue('blob:mock-image'),
+            revokeFileUrl: vi.fn(),
             getFileText: vi.fn(),
             getDriveViewLink: vi.fn((id: string) => `https://drive.google.com/file/d/${id}/view`),
             getDriveDownloadLink: vi.fn((id: string) => `https://drive.google.com/uc?export=download&id=${id}`)
@@ -124,5 +125,33 @@ describe('MediaGalleryComponent: PDF viewer & back-navigation state', () => {
 
         expect(component.lightboxOpen()).toBe(true);
         expect(component.lightboxIndex()).toBe(0);
+    });
+    it('lets a failed thumbnail retry without reporting a deletion', async () => {
+        drive['getFileUrl'].mockRejectedValueOnce(new Error('offline'));
+        await component.loadThumb(imgItem);
+        expect(component.previewErrors()[imgItem.id]).toBe('Preview unavailable');
+        await component.loadThumb(imgItem);
+        expect(component.previewErrors()[imgItem.id]).toBeUndefined();
+        expect(component.thumbnails()[imgItem.id]).toBe('blob:mock-image');
+    });
+
+    it('releases thumbnails and late responses after teardown', async () => {
+        drive['getFileUrl'].mockResolvedValueOnce('blob:late');
+        const pending = component.loadThumb(imgItem);
+        fixture.destroy();
+        await pending;
+        expect(drive['revokeFileUrl']).toHaveBeenCalledWith('blob:mock-image');
+        expect(drive['revokeFileUrl']).toHaveBeenCalledWith('blob:late');
+    });
+
+    it('releases a superseded preview and the active preview on close', async () => {
+        drive['getFileUrl'].mockResolvedValueOnce('blob:old').mockResolvedValueOnce('blob:new');
+        const first = component.loadLightboxFile(1);
+        component.lightboxIndex.set(1);
+        await component.loadLightboxFile(1);
+        await first;
+        expect(drive['revokeFileUrl']).toHaveBeenCalledWith('blob:old');
+        fixture.destroy();
+        expect(drive['revokeFileUrl']).toHaveBeenCalledWith('blob:new');
     });
 });
