@@ -45,7 +45,6 @@ describe('SubjectDetailComponent: failed saves and undo', () => {
         };
         subtopicsService = {
             toggleSubtopic: vi.fn().mockResolvedValue(undefined),
-            updateTopicProgress: vi.fn().mockResolvedValue(undefined),
             addSubtopic: vi.fn(),
             deleteSubtopic: vi.fn().mockResolvedValue(undefined)
         };
@@ -161,14 +160,12 @@ describe('SubjectDetailComponent: failed saves and undo', () => {
     });
 
     describe('ticking a subtopic', () => {
-        it('syncs the topic only after the tick was saved', async () => {
+        it('submits the tick and parent change together', async () => {
             component.topics.set([topic('t1', { subtopics: [subtopic('a', false)] })]);
 
             component.onSubtopicToggled({ subtopicId: 'a', completed: true, topicId: 't1' });
-            expect(subtopicsService['updateTopicProgress']).not.toHaveBeenCalled();
 
             await vi.advanceTimersByTimeAsync(0);
-            expect(subtopicsService['updateTopicProgress']).toHaveBeenCalledWith('t1', true);
             expect(current('t1').completed).toBe(true);
         });
 
@@ -182,21 +179,38 @@ describe('SubjectDetailComponent: failed saves and undo', () => {
 
             expect(current('t1').subtopics[0].completed).toBe(false);
             expect(current('t1').completed).toBe(false);
-            expect(subtopicsService['updateTopicProgress']).not.toHaveBeenCalled();
             expect(errorToast()?.action?.label).toBe('Retry');
         });
 
-        it('offers Retry if only the topic progress sync fails', async () => {
-            subtopicsService['updateTopicProgress'].mockRejectedValueOnce(new Error('offline'));
-            component.topics.set([topic('t1', { subtopics: [subtopic('a', false)] })]);
-
+        it('recomputes from current siblings when an earlier tick fails', async () => {
+            subtopicsService['toggleSubtopic'].mockRejectedValueOnce(new Error('offline'));
+            component.topics.set([topic('t1', { subtopics: [subtopic('a'), subtopic('b')] })]);
             component.onSubtopicToggled({ subtopicId: 'a', completed: true, topicId: 't1' });
+            component.onSubtopicToggled({ subtopicId: 'b', completed: true, topicId: 't1' });
             await vi.advanceTimersByTimeAsync(0);
-
-            expect(errorToast()?.message).toBe("Couldn't update the topic's progress.");
+            expect(current('t1').completed).toBe(false);
+            expect(current('t1').subtopics.map(s => s.completed)).toEqual([false, true]);
             errorToast()!.action!.handler();
             await vi.advanceTimersByTimeAsync(0);
-            expect(subtopicsService['updateTopicProgress']).toHaveBeenCalledTimes(2);
+            expect(current('t1').completed).toBe(true);
+        });
+
+        it('returns to the confirmed value when two rapid toggles fail', async () => {
+            subtopicsService['toggleSubtopic'].mockRejectedValue(new Error('offline'));
+            component.topics.set([topic('t1', { subtopics: [subtopic('a')] })]);
+            for (const completed of [true, false]) {
+                component.onSubtopicToggled({ subtopicId: 'a', completed, topicId: 't1' });
+            }
+            await vi.advanceTimersByTimeAsync(0);
+            expect(current('t1').completed).toBe(false);
+            expect(current('t1').subtopics[0].completed).toBe(false);
+        });
+
+        it('reopens a completed topic when adding a child', async () => {
+            subtopicsService['addSubtopic'].mockResolvedValueOnce(subtopic('b'));
+            component.topics.set([topic('t1', { completed: true, subtopics: [subtopic('a', true)] })]);
+            await component.onSubtopicAdded({ topicId: 't1', title: 'B' });
+            expect(current('t1').completed).toBe(false);
         });
     });
 
@@ -286,7 +300,6 @@ describe('SubjectDetailComponent: failed saves and undo', () => {
 
             await vi.advanceTimersByTimeAsync(60_000);
             expect(subtopicsService['deleteSubtopic']).not.toHaveBeenCalled();
-            expect(subtopicsService['updateTopicProgress']).not.toHaveBeenCalled();
         });
 
         it('deletes for real after the window and then syncs the topic progress', async () => {
@@ -295,8 +308,7 @@ describe('SubjectDetailComponent: failed saves and undo', () => {
             component.onSubtopicDeleted({ subtopicId: 'b', topicId: 't1' });
             await vi.advanceTimersByTimeAsync(8000);
 
-            expect(subtopicsService['deleteSubtopic']).toHaveBeenCalledWith('b');
-            expect(subtopicsService['updateTopicProgress']).toHaveBeenCalledWith('t1', true);
+            expect(subtopicsService['deleteSubtopic']).toHaveBeenCalledWith('t1', 'b');
         });
     });
 
