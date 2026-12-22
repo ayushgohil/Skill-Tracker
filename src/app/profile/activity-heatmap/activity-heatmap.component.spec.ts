@@ -20,10 +20,11 @@ describe('ActivityHeatmapComponent: day hint and legend', () => {
     const create = async () => {
         await TestBed.configureTestingModule({
             imports: [ActivityHeatmapComponent],
-            providers: [{ provide: ActivityService, useValue: { getActivityLogsForYear: vi.fn().mockResolvedValue(logs) } }]
+            providers: [{ provide: ActivityService, useValue: { getRecentActivityLogs: vi.fn().mockResolvedValue(logs) } }]
         }).compileComponents();
         const fixture = TestBed.createComponent(ActivityHeatmapComponent);
         fixture.componentRef.setInput('joinYear', 2026);
+        fixture.componentInstance.selectedYear.set(2026);
         fixture.detectChanges();
         await fixture.whenStable();
         fixture.detectChanges();
