@@ -1,3 +1,4 @@
+import { activityStreaks } from '../../core/utils/activity';
 // src/app/profile/activity-heatmap/activity-heatmap.component.ts
 import { Component, OnInit, signal, input, effect, computed } from '@angular/core';
 import { ActivityService, ActivityLog } from '../../core/services/activity.service';
@@ -107,13 +108,18 @@ export class ActivityHeatmapComponent implements OnInit {
     private async loadYear(year: number) {
         this.loading.set(true);
         try {
-            const logs = await this.activityService.getActivityLogsForYear(year);
+            const history = await this.activityService.getRecentActivityLogs();
+            if (this.selectedYear() !== year) return;
+            const logs = history.filter(log => log.date.startsWith(`${year}-`));
+            const today = this.getLocalDateStr();
             this.buildHeatmap(year, logs);
-            this.calculateStreaks(logs);
+            this.currentStreak.set(activityStreaks(history, today).current);
+            this.maxStreak.set(activityStreaks(logs, today).best);
+            this.totalCompletions.set(logs.reduce((sum, log) => sum + log.tasks_completed, 0));
         } catch (e) {
             console.error(e);
         } finally {
-            this.loading.set(false);
+            if (this.selectedYear() === year) this.loading.set(false);
         }
     }
 
@@ -167,67 +173,5 @@ export class ActivityHeatmapComponent implements OnInit {
         if (count <= 5) return 2;
         if (count <= 8) return 3;
         return 4;
-    }
-
-    private calculateStreaks(logs: ActivityLog[]) {
-        let current = 0;
-        let max = 0;
-        let total = 0;
-        
-        const sortedLogs = [...logs].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-        
-        // Bug #1 fix: Use LOCAL date strings, not UTC (toISOString() returns UTC which
-        // can be the wrong calendar day for users in timezones ahead of UTC like IST).
-        const today = this.getLocalDateStr();
-        const yesterdayObj = new Date();
-        yesterdayObj.setDate(yesterdayObj.getDate() - 1);
-        const yesterday = this.getLocalDateStr(yesterdayObj);
-
-        // Bug #2 fix: Use .split('T')[0] defensively in case DB returns a full ISO timestamp
-        let streakActive = false;
-        if (sortedLogs.length > 0) {
-            const mostRecentDate = sortedLogs[0].date.split('T')[0];
-            streakActive = mostRecentDate === today || mostRecentDate === yesterday;
-        }
-
-        let tempStreak = 0;
-        let lastDate: Date | null = null;
-
-        const ascLogs = [...sortedLogs].reverse();
-        
-        for (const log of ascLogs) {
-            total += log.tasks_completed;
-
-            // Bug #4 fix: Parse date-only string as LOCAL midnight, not UTC midnight.
-            // new Date("YYYY-MM-DD") parses as UTC 00:00 which can shift the date
-            // for local timezone comparisons. Using new Date(y, m, d) uses local time.
-            const [y, mo, d] = log.date.split('T')[0].split('-').map(Number);
-            const logDate = new Date(y, mo - 1, d);
-            
-            if (!lastDate) {
-                tempStreak = 1;
-            } else {
-                const diffTime = Math.abs(logDate.getTime() - lastDate.getTime());
-                // Bug #4 fix: Use Math.round instead of Math.ceil to avoid off-by-one
-                // errors from DST transitions or floating-point precision.
-                const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24)); 
-                
-                if (diffDays === 1) {
-                    tempStreak++;
-                } else if (diffDays > 1) {
-                    tempStreak = 1;
-                }
-            }
-            lastDate = logDate;
-            if (tempStreak > max) max = tempStreak;
-        }
-
-        if (streakActive && ascLogs.length > 0) {
-            current = tempStreak;
-        }
-
-        this.currentStreak.set(current);
-        this.maxStreak.set(max);
-        this.totalCompletions.set(total);
     }
 }

@@ -1,3 +1,4 @@
+import { activityStreaks } from '../core/utils/activity';
 import { Component, OnInit, signal, computed, HostListener, ElementRef } from '@angular/core';
 import Swal from 'sweetalert2';
 import { Router, RouterLink } from '@angular/router';
@@ -248,7 +249,7 @@ export class DashboardComponent implements OnInit {
                 this.weeklyService.getAllStarredTopics(),
                 // Use getRecentActivityLogs() instead of getActivityLogsForYear() so that
                 // cross-year streaks (e.g. Dec 31 → Jan 1) are calculated correctly (Bug #3 fix)
-                this.activityService.getRecentActivityLogs()
+                this.activityService.getRecentActivityLogs().catch(() => [] as ActivityLog[])
             ]);
             this.reviewDue.set(isDue);
             this.starredTopics.set(starred);
@@ -261,57 +262,7 @@ export class DashboardComponent implements OnInit {
     }
 
     private calculateStreak(logs: ActivityLog[]) {
-        if (!logs || logs.length === 0) {
-            this.currentStreak.set(0);
-            return;
-        }
-
-        const sortedLogs = [...logs].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-
-        // Bug #1 fix: Use LOCAL date strings, not UTC (toISOString() returns UTC which
-        // can be the wrong calendar day for users in timezones ahead of UTC like IST).
-        const today = this.activityService.getLocalDateStr();
-        const yesterdayObj = new Date();
-        yesterdayObj.setDate(yesterdayObj.getDate() - 1);
-        const yesterday = this.activityService.getLocalDateStr(yesterdayObj);
-
-        // Bug #2 fix: Use .split('T')[0] defensively in case DB returns a full ISO timestamp
-        const mostRecentDate = sortedLogs[0].date.split('T')[0];
-        const streakActive = mostRecentDate === today || mostRecentDate === yesterday;
-
-        if (!streakActive) {
-            this.currentStreak.set(0);
-            return;
-        }
-
-        let tempStreak = 0;
-        let lastDate: Date | null = null;
-
-        const ascLogs = [...sortedLogs].reverse();
-
-        for (const log of ascLogs) {
-            // Parse the date-only string as local midnight to avoid UTC offset issues
-            const [y, mo, d] = log.date.split('T')[0].split('-').map(Number);
-            const logDate = new Date(y, mo - 1, d);
-
-            if (!lastDate) {
-                tempStreak = 1;
-            } else {
-                const diffTime = Math.abs(logDate.getTime() - lastDate.getTime());
-                // Bug #4 fix: Use Math.round instead of Math.ceil to avoid off-by-one
-                // errors from DST transitions or floating-point precision.
-                const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
-
-                if (diffDays === 1) {
-                    tempStreak++;
-                } else if (diffDays > 1) {
-                    tempStreak = 1;
-                }
-            }
-            lastDate = logDate;
-        }
-
-        this.currentStreak.set(tempStreak);
+        this.currentStreak.set(activityStreaks(logs, this.activityService.getLocalDateStr()).current);
     }
 
     // ── Navigate ──────────────────────────────────────

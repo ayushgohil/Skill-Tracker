@@ -1,3 +1,5 @@
+import { fetchAllRows, type PageResult } from '../supabase-paging';
+import { countCompletedTasks } from '../utils/activity';
 import { Injectable } from '@angular/core';
 import { supabase } from '../supabase.client';
 import { AuthService } from './auth.service';
@@ -56,107 +58,70 @@ export class ActivityService {
         return data as ActivityLog[];
     }
 
-    /**
-     * Fetches the last 400 days of activity logs using local dates.
-     * Used for streak calculation so it correctly handles cross-year streaks
-     * (e.g. a streak spanning Dec 31 → Jan 1).
-     */
+    private pending = Promise.resolve();
+
+    // Fetch across years, including streaks longer than the former 400-day window.
     async getRecentActivityLogs(forceRefresh = false): Promise<ActivityLog[]> {
-        if (!forceRefresh) {
-            const cached = this.cacheService.get('recent_activity_logs');
-            if (cached) return cached;
-        }
-
+        await this.pending;
         const userId = await this.auth.ensureUserId();
+        const cached = this.cacheService.get('recent_activity_logs');
+        if (!forceRefresh && cached) return cached;
 
-        const endDate = this.getLocalDateStr();
-        const startDateObj = new Date();
-        startDateObj.setDate(startDateObj.getDate() - 400);
-        const startDate = this.getLocalDateStr(startDateObj);
-
-        const { data, error } = await supabase
-            .from('activity_logs')
-            .select('id, user_id, date, tasks_completed, created_at, updated_at')
-            .eq('user_id', userId)
-            .gte('date', startDate)
-            .lte('date', endDate)
-            .order('date', { ascending: true });
-
-        if (error) {
-            console.error('Error fetching recent activity logs:', error);
-            return [];
+        const beforeRead = this.pending;
+        const today = this.getLocalDateStr();
+        const logs = await this.readAll<ActivityLog>((from, to) => supabase
+            .from('activity_logs').select('*', { count: 'exact' })
+            .eq('user_id', userId).lte('date', today).order('date').range(from, to));
+        if (beforeRead === this.pending && this.auth.currentUser()?.id === userId) {
+            this.cacheService.set('recent_activity_logs', logs);
         }
-        const result = data as ActivityLog[];
-        this.cacheService.set('recent_activity_logs', result);
-        return result;
+        return logs;
     }
 
-    /**
-     * Syncs today's activity log.
-     *
-     * Each row stores two numbers:
-     *  - lifetime_total:  how many topics + subtopics are completed right now (a snapshot)
-     *  - tasks_completed: how many were completed TODAY = lifetime_total minus the
-     *                     lifetime_total of the most recent earlier day (clamped at 0)
-     *
-     * The heatmap reads tasks_completed, so it shows work done per day instead of
-     * the running total. Because both values are recomputed from the DB on every
-     * call, this stays idempotent: toggling a checkbox 50× still gives the right count.
-     * (Requires supabase_migration_activity_daily.sql to have been run.)
-     */
-    async syncActivity(): Promise<void> {
-        const userId = await this.auth.ensureUserId();
+    private async readAll<T>(page: (from: number, to: number) => PromiseLike<PageResult>): Promise<T[]> {
+        let expected: number | undefined;
+        const rows = await fetchAllRows<T>(async (from, to) => {
+            const result = await page(from, to);
+            if (result.error) throw result.error;
+            expected ??= result.count ?? undefined;
+            if (!result.data || result.count !== expected) throw new Error('Activity data changed during read');
+            return result;
+        });
+        if (rows.length !== expected) throw new Error('Incomplete activity data');
+        return rows;
+    }
 
-        try {
-            // Count topics completed (topics with no subtopics)
-            const { count: topicCount } = await supabase
-                .from('user_progress')
-                .select('*', { count: 'exact', head: true })
-                .eq('user_id', userId)
-                .eq('completed', true);
-
-            // Count subtopics completed (subtopics for topics that have subtopics)
-            const { count: subtopicCount } = await supabase
-                .from('subtopics')
-                .select('*', { count: 'exact', head: true })
-                .eq('user_id', userId)
-                .eq('completed', true);
-
-            const totalCompleted = (topicCount ?? 0) + (subtopicCount ?? 0);
-            const today = this.getLocalDateStr();
-
-            // Baseline = lifetime total recorded on the most recent earlier day.
-            // No earlier snapshot (brand-new user) means everything counts as today's work.
-            const { data: prior } = await supabase
-                .from('activity_logs')
-                .select('lifetime_total')
-                .eq('user_id', userId)
-                .lt('date', today)
-                .not('lifetime_total', 'is', null)
-                .order('date', { ascending: false })
-                .limit(1)
-                .maybeSingle();
-
-            const baseline = prior?.lifetime_total ?? 0;
-            const completedToday = Math.max(0, totalCompleted - baseline);
-
-            const { error } = await supabase
-                .from('activity_logs')
-                .upsert({
-                    user_id: userId,
-                    date: today,
-                    tasks_completed: completedToday,
-                    lifetime_total: totalCompleted,
-                    updated_at: new Date().toISOString()
-                }, { onConflict: 'user_id,date' });
-
-            if (error) {
-                console.error('Failed to upsert activity log (has supabase_migration_activity_daily.sql been run?):', error);
-            }
-
+    // Serialize snapshots so a slow earlier read cannot overwrite a newer tick.
+    syncActivity(): Promise<void> {
+        const userId = this.auth.currentUser()?.id;
+        const today = this.getLocalDateStr();
+        this.cacheService.clear('recent_activity_logs');
+        this.pending = this.pending.then(async () => {
+            if (!userId || this.auth.currentUser()?.id !== userId) return;
+            const [topics, children, prior] = await Promise.all([
+                this.readAll<{ topic_id: string }>((from, to) => supabase
+                    .from('user_progress').select('topic_id', { count: 'exact' })
+                    .eq('user_id', userId).eq('completed', true).order('topic_id').range(from, to)),
+                this.readAll<{ topic_id: string; completed: boolean }>((from, to) => supabase
+                    .from('subtopics').select('topic_id, completed', { count: 'exact' })
+                    .eq('user_id', userId).order('id').range(from, to)),
+                supabase.from('activity_logs').select('lifetime_total')
+                    .eq('user_id', userId).lt('date', today).not('lifetime_total', 'is', null)
+                    .order('date', { ascending: false }).limit(1).maybeSingle()
+            ]);
+            if (prior.error) throw prior.error;
+            if (this.auth.currentUser()?.id !== userId) return;
+            const total = countCompletedTasks(topics, children);
+            const { error } = await supabase.from('activity_logs').upsert({
+                user_id: userId,
+                date: today,
+                tasks_completed: Math.max(0, total - (prior.data?.lifetime_total ?? 0)),
+                lifetime_total: total,
+                updated_at: new Date().toISOString()
+            }, { onConflict: 'user_id,date' });
+            if (error) throw error;
             this.cacheService.clear('recent_activity_logs');
-        } catch (e) {
-            console.error('Failed to sync activity log:', e);
-        }
+        }).catch(error => console.error('Failed to sync activity log:', error));
+        return this.pending;
     }
 }
