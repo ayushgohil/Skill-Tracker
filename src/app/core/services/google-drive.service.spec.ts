@@ -32,6 +32,17 @@ describe('GoogleDriveService: account deletion helpers', () => {
     });
     afterEach(() => vi.unstubAllGlobals());
 
+    it('uses recoverable trash moves and reports inaccessible files', async () => {
+        const calls = installFakeDrive([]);
+        await drive.setFileTrashed('file', true);
+        await drive.setFileTrashed('file', false);
+        expect(calls.map(c => [c.method, c.body])).toEqual([
+            ['PATCH', { trashed: true }], ['PATCH', { trashed: false }]
+        ]);
+        installFakeDrive([], { patchStatus: 404 });
+        await expect(drive.setFileTrashed('missing', true)).rejects.toThrow('DRIVE_HTTP_404');
+    });
+
     it('says "not found" when the app folder does not exist and creates nothing', async () => {
         const calls = installFakeDrive([]);
         const res = await drive.getAppFolderSummary();

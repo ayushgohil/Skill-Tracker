@@ -56,7 +56,18 @@ export class MediaGalleryComponent implements OnInit, OnDestroy {
     loading = signal(true);
     hasDriveAccess = signal(false);
     showDriveModal = signal(false);
-    brokenFiles = signal<Set<string>>(new Set());
+    private destroyed = false;
+    private readonly thumbRequests = new Map<string, symbol>();
+    previewErrors = signal<Record<string, string>>({});
+    previewMessage = signal('');
+
+    private describePreview(error: unknown): string {
+        const reason = error instanceof Error ? error.message : '';
+        if (reason === 'DRIVE_HTTP_404') return 'File missing or inaccessible';
+        if (reason === 'DRIVE_HTTP_403') return 'Drive refused access';
+        if (reason === 'NO_DRIVE_ACCESS' || reason === 'DRIVE_HTTP_401') return 'Reconnect Drive';
+        return 'Preview unavailable';
+    }
     deletingId = signal<string | null>(null);
 
     uploadingFiles = signal<Record<string, { name: string; percent: number }>>({});
@@ -128,6 +139,10 @@ export class MediaGalleryComponent implements OnInit, OnDestroy {
     }
 
     ngOnDestroy() {
+        this.destroyed = true;
+        this.thumbRequests.clear();
+        for (const url of Object.values(this.thumbnails())) this.drive.revokeFileUrl(url);
+        this.thumbnails.set({});
         this.queryParamsSub?.unsubscribe();
         this.teardownLightbox();
         this.portalOutlet?.dispose();
@@ -138,7 +153,11 @@ export class MediaGalleryComponent implements OnInit, OnDestroy {
         try {
             const fetched = await this.mediaService.getMedia(this.topicId);
             // Don't show files that were deleted a moment ago and can still be undone
+            if (this.destroyed) return;
             const items = fetched.filter(i => !this.pendingDelete.isPending(`media:${i.id}`));
+            for (const id of Object.keys(this.thumbnails())) {
+                if (!items.some(item => item.id === id)) this.releaseThumb(id);
+            }
             this.media.set(items);
             items.filter(i => this.isImage(i.mime_type)).forEach(i => this.loadThumb(i));
 
@@ -154,19 +173,36 @@ export class MediaGalleryComponent implements OnInit, OnDestroy {
         }
     }
 
+    private releaseThumb(id: string) {
+        this.thumbRequests.delete(id);
+        const url = this.thumbnails()[id];
+        if (url) this.drive.revokeFileUrl(url);
+        this.thumbnails.update(({ [id]: removed, ...rest }) => rest);
+        this.previewErrors.update(({ [id]: removed, ...rest }) => rest);
+    }
+
     async loadThumb(item: TopicMedia) {
+        if (this.destroyed) return;
+        const request = Symbol();
+        this.thumbRequests.set(item.id, request);
         try {
             const url = await this.drive.getFileUrl(item.drive_file_id);
+            if (this.thumbRequests.get(item.id) !== request) {
+                this.drive.revokeFileUrl(url);
+                return;
+            }
+            this.releaseThumb(item.id);
             this.thumbnails.update(t => ({ ...t, [item.id]: url }));
-        } catch {
-            // Mark as broken — deleted from Drive
-            this.brokenFiles.update(s => new Set([...s, item.id]));
+        } catch (error) {
+            if (this.thumbRequests.get(item.id) !== request) return;
+            this.releaseThumb(item.id);
+            this.previewErrors.update(t => ({ ...t, [item.id]: this.describePreview(error) }));
         }
     }
 
     /**
-     * Removes an attachment from the list right away, but only deletes it for real
-     * (database record and the file in Google Drive) after the undo window has passed.
+     * Removes an attachment from the list right away, then moves the file to Drive Trash
+     * and removes its link after the undo window has passed.
      */
     deleteMedia(event: Event, item: TopicMedia) {
         event.stopPropagation();
@@ -179,7 +215,7 @@ export class MediaGalleryComponent implements OnInit, OnDestroy {
 
         this.pendingDelete.schedule({
             key: `media:${item.id}`,
-            message: `"${item.file_name}" deleted.`,
+            message: `"${item.file_name}" will move to Drive Trash.`,
             commit: () => this.mediaService.delete(item.id, item.drive_file_id),
             undo: () => this.media.update(m => {
                 if (m.some(f => f.id === item.id)) return m;
@@ -187,11 +223,8 @@ export class MediaGalleryComponent implements OnInit, OnDestroy {
                 restored.splice(Math.min(index, restored.length), 0, item);
                 return restored;
             }),
-            onCommitted: () => {
-                this.thumbnails.update(t => { delete t[item.id]; return { ...t }; });
-                this.brokenFiles.update(s => { s.delete(item.id); return new Set(s); });
-            },
-            failMessage: `Couldn't delete "${item.file_name}". It has been put back.`
+            onCommitted: () => this.releaseThumb(item.id),
+            failMessage: `Couldn't delete "${item.file_name}". Refresh the gallery and check Drive Trash.`
         });
     }
 
@@ -199,9 +232,7 @@ export class MediaGalleryComponent implements OnInit, OnDestroy {
         const target = event.target as HTMLElement;
         // Check if click came from a button or any element inside a button
         if (target.closest('button') || target.tagName === 'BUTTON') return;
-        if (!this.brokenFiles().has(item.id)) {
-            this.openLightbox(index);
-        }
+        this.openLightbox(index);
     }
 
     async onFilesSelected(event: Event) {
@@ -303,7 +334,13 @@ export class MediaGalleryComponent implements OnInit, OnDestroy {
                 }
                 await Swal.fire({
                     title: 'Upload Failed',
-                    text: `Could not upload ${file.name}. Please try again.`,
+                    text: err.message === 'UPLOAD_UNCONFIRMED'
+                        ? 'Upload status is uncertain. Refresh the gallery and check Drive before retrying.'
+                        : err.message === 'UPLOAD_CLEANUP_FAILED'
+                            ? 'The attachment could not be saved. Check Drive for the uploaded file.'
+                            : err.message === 'UPLOAD_ROLLED_BACK'
+                                ? 'The attachment could not be saved. The upload was moved to Drive Trash.'
+                                : `Could not upload ${file.name}. Please try again.`,
                     icon: 'error',
                     background: '#0f172a',
                     color: '#f1f5f9',
@@ -460,6 +497,8 @@ export class MediaGalleryComponent implements OnInit, OnDestroy {
         this.pushedLightboxHistory = false;
         this.lightboxOpen.set(false);
         this.immersiveMode.set(false);
+        const previousUrl = this.lightboxUrl();
+        if (previousUrl) this.drive.revokeFileUrl(previousUrl);
         this.lightboxUrl.set(null);
         this.lightboxPdfBlob.set(null);
         this.currentPdfItemId = null;
@@ -719,8 +758,10 @@ export class MediaGalleryComponent implements OnInit, OnDestroy {
 
     async loadLightboxFile(index: number) {
         const item = this.media()[index];
-        if (!item) return;
+        if (!item || this.destroyed) return;
         const seq = ++this.loadSeq;
+        const previousUrl = this.lightboxUrl();
+        if (previousUrl) this.drive.revokeFileUrl(previousUrl);
         this.lightboxUrl.set(null);
         this.lightboxPdfBlob.set(null);
         this.currentPdfItemId = null;
@@ -748,10 +789,13 @@ export class MediaGalleryComponent implements OnInit, OnDestroy {
                 const url = await this.drive.getFileUrl(item.drive_file_id);
                 if (seq === this.loadSeq && index === this.lightboxIndex()) {
                     this.lightboxUrl.set(url);
+                } else {
+                    this.drive.revokeFileUrl(url);
                 }
             }
-        } catch {
+        } catch (error) {
             if (seq === this.loadSeq && index === this.lightboxIndex()) {
+                this.previewMessage.set(this.describePreview(error));
                 this.lightboxError.set(true);
             }
         } finally {
@@ -826,5 +870,5 @@ export class MediaGalleryComponent implements OnInit, OnDestroy {
     isImage(mime: string) { return mime.startsWith('image/'); }
     isVideo(mime: string) { return mime.startsWith('video/'); }
 
-    connectDrive2() { inject(AuthService).connectGoogleDrive(); }
+
 }

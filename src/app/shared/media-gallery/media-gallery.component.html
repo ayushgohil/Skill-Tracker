@@ -128,18 +128,20 @@
             @for (item of media(); track item.id; let i = $index) {
             <div class="relative flex-shrink-0 w-20 h-20 rounded-lg overflow-hidden
                ring-1 ring-slate-700/60 transition-all duration-200 group"
-                [class]="brokenFiles().has(item.id) ? 'opacity-60' : 'hover:ring-indigo-500/60 hover:scale-105 cursor-pointer'"
+                [class]="previewErrors()[item.id] ? 'opacity-60' : 'hover:ring-indigo-500/60 hover:scale-105 cursor-pointer'"
                 (click)="onThumbnailClick(i, item, $event)">
 
 
-                <!-- Broken / deleted from Drive -->
-                @if (brokenFiles().has(item.id)) {
+                <!-- Preview unavailable -->
+                @if (previewErrors()[item.id]) {
                 <div class="w-full h-full bg-slate-800/80 flex flex-col items-center justify-center gap-1 p-1">
                     <svg class="w-5 h-5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
                             d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
                     </svg>
-                    <span class="text-[9px] text-slate-500 text-center leading-tight">Deleted from Drive</span>
+                    <span class="text-[9px] text-slate-500 text-center leading-tight">{{ previewErrors()[item.id] }}</span>
+                        <button type="button" class="text-[10px] text-indigo-300 underline"
+                            (click)="$event.stopPropagation(); loadThumb(item)">Retry</button>
                 </div>
 
                 <!-- Normal image -->
@@ -219,8 +221,8 @@
 
                     <!-- Delete button — top right -->
                     <div class="absolute top-1 right-1">
-                        <button (click)="deleteMedia($event, item)" [attr.aria-label]="'Delete ' + item.file_name" [disabled]="deletingId() === item.id" class="w-5 h-5 rounded-full bg-red-500/80 hover:bg-red-500
-                 flex items-center justify-center transition-colors disabled:opacity-50" title="Delete">
+                        <button (click)="deleteMedia($event, item)" [attr.aria-label]="'Move to Drive Trash ' + item.file_name" [disabled]="deletingId() === item.id" class="w-5 h-5 rounded-full bg-red-500/80 hover:bg-red-500
+                 flex items-center justify-center transition-colors disabled:opacity-50" title="Move to Drive Trash">
                             @if (deletingId() === item.id) {
                             <svg class="w-2.5 h-2.5 text-white animate-spin" fill="none" viewBox="0 0 24 24">
                                 <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor"
@@ -237,7 +239,7 @@
                     </div>
 
                     <!-- View icon — center -->
-                    @if (!brokenFiles().has(item.id)) {
+                    @if (!previewErrors()[item.id]) {
                     <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
                         <svg class="w-4 h-4 text-white/70" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -565,8 +567,9 @@
                 @if (!lightboxLoading()) {
                     @if (lightboxError()) {
                     <div class="text-center text-slate-300 text-sm px-6">
-                        <p class="font-semibold mb-1">Couldn't load this file.</p>
-                        <p class="text-slate-400 text-xs">Check your connection, or use Download / Drive above.</p>
+                        <p class="font-semibold mb-1">{{ previewMessage() }}</p>
+                        <p class="text-slate-400 text-xs">Check your connection or open the file in Drive.</p>
+                                <button type="button" class="mt-2 underline" (click)="loadLightboxFile(lightboxIndex())">Retry preview</button>
                     </div>
                     } @else if (kindOf(media()[lightboxIndex()].mime_type) === 'image' && lightboxUrl()) {
                     <!-- Image with Interactive Zoom, Pan, Rotation & Gestures -->
