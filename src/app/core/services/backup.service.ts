@@ -52,12 +52,23 @@ export class BackupService {
         // Every table is read page by page: Supabase answers at most 1000 rows per request
         // and would otherwise leave the rest out of the backup without any warning.
         // Each query ends with a unique column so rows are never repeated or skipped.
-        const all = <T>(table: string, ...order: { column: string; ascending?: boolean }[]) =>
-            fetchAllRows<T>((from, to) => {
+        const all = async <T,>(table: string, ...order: { column: string; ascending?: boolean }[]) => {
+            let expected: number | undefined;
+            const rows = await fetchAllRows<T>(async (from, to) => {
                 let query = supabase.from(table).select('*', { count: 'exact' }).eq('user_id', user.id);
                 for (const o of order) query = query.order(o.column, { ascending: o.ascending ?? true });
-                return query.range(from, to);
+                const page = await query.range(from, to);
+                if (page.error) throw page.error;
+                expected ??= page.count ?? undefined;
+                if (expected === undefined || page.count !== expected || !page.data ||
+                    from + page.data.length > expected) {
+                    throw new Error(`Could not verify all rows in ${table}. Please retry the backup.`);
+                }
+                return page;
             });
+            if (rows.length !== expected) throw new Error(`Incomplete backup of ${table}. Please retry.`);
+            return rows;
+        };
 
         const [
             profileRes,
@@ -77,17 +88,10 @@ export class BackupService {
             all<UserProgress>('user_progress', { column: 'topic_id' }),
             all<WeeklyGoal>('weekly_goals', { column: 'id' }),
             all<WeeklyReview>('weekly_reviews', { column: 'id' }),
-            // These two tables may not exist on older databases (their migrations are optional),
-            // so a failure here leaves them out instead of stopping the whole backup.
-            all<ActivityLogItem>('activity_logs', { column: 'date' }).catch(err => {
-                console.error('Could not read activity_logs for the backup:', err);
-                return [] as ActivityLogItem[];
-            }),
-            all<TopicMediaItem>('topic_media', { column: 'id' }).catch(err => {
-                console.error('Could not read topic_media for the backup:', err);
-                return [] as TopicMediaItem[];
-            })
+            all<ActivityLogItem>('activity_logs', { column: 'date' }),
+            all<TopicMediaItem>('topic_media', { column: 'id' })
         ]);
+        if (profileRes.error) throw profileRes.error;
 
         const metadata: BackupMetadata = {
             version: 1,
@@ -210,8 +214,25 @@ export class BackupService {
         if (!data || typeof data !== 'object') {
             throw new Error('Backup data is empty or invalid.');
         }
-        if (!Array.isArray(data.subjects) || !Array.isArray(data.topics)) {
-            throw new Error('Backup file is missing required tables (subjects/topics).');
+        // Restore replaces every table. Missing data must never mean "delete all rows".
+        const counts = {
+            subjects: 'totalSubjects',
+            topics: 'totalTopics',
+            subtopics: 'totalSubtopics',
+            user_progress: 'totalProgressRecords',
+            weekly_goals: 'totalWeeklyGoals',
+            weekly_reviews: 'totalWeeklyReviews',
+            activity_logs: 'totalActivityLogs',
+            topic_media: 'totalMediaAttachments'
+        };
+        for (const [table, key] of Object.entries(counts)) {
+            if (!Array.isArray(data[table])) {
+                throw new Error(`Backup is missing a valid ${table} table. Restore cancelled.`);
+            }
+            const expected = data.metadata?.summary?.[key];
+            if (expected !== undefined && expected !== data[table].length) {
+                throw new Error(`Backup row count mismatch for ${table}. Restore cancelled.`);
+            }
         }
         return true;
     }
