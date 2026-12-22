@@ -6,7 +6,7 @@ import { CacheService } from './cache.service';
 import { ActivityService } from './activity.service';
 
 // A pretend database. Like the real one, it hands out at most 1000 rows per request.
-const fakeDb = { tables: {} as Record<string, any[]>, requests: [] as string[] };
+const fakeDb = { failedTable: '', shortTable: '', tables: {} as Record<string, any[]>, requests: [] as string[] };
 
 function installFakeDb() {
     vi.spyOn(supabase.auth, 'getUser').mockResolvedValue({ data: { user: { id: 'u1', email: 'a@b.c' } }, error: null } as any);
@@ -18,6 +18,8 @@ function installFakeDb() {
             maybeSingle: async () => ({ data: { id: 'u1', display_name: 'A', created_at: '' }, error: null }),
             range: async (from: number, to: number) => {
                 fakeDb.requests.push(`${name}:${from}-${to}`);
+                if (fakeDb.failedTable === name) return { data: null, count: null, error: new Error(name) };
+                if (fakeDb.shortTable === name && from > 0) return { data: [], count: 1200, error: null };
                 const all = fakeDb.tables[name] ?? [];
                 return { data: all.slice(from, to + 1).slice(0, 1000), error: null, count: all.length };
             }
@@ -85,6 +87,8 @@ describe('BackupService.exportAllUserData: every row, not just the first 1000', 
 
     beforeEach(() => {
         installFakeDb();
+        fakeDb.failedTable = '';
+        fakeDb.shortTable = '';
         fakeDb.requests = [];
         fakeDb.tables = {
             subjects: rows(3),
@@ -108,6 +112,28 @@ describe('BackupService.exportAllUserData: every row, not just the first 1000', 
     });
 
     afterEach(() => vi.restoreAllMocks());
+
+    it.each(['activity_logs', 'topic_media'])('stops when %s cannot be read', async table => {
+        fakeDb.failedTable = table;
+        await expect(service.exportAllUserData()).rejects.toThrow(table);
+    });
+
+    it('rejects a prematurely empty page', async () => {
+        fakeDb.shortTable = 'topics';
+        await expect(service.exportAllUserData()).rejects.toThrow(/Incomplete backup of topics/);
+    });
+
+    it('accepts genuinely empty tables and rejects missing ones', async () => {
+        const backup = await service.exportAllUserData();
+        expect(service.validateBackupData(backup)).toBe(true);
+        expect(() => service.validateBackupData({ ...backup, topic_media: undefined })).toThrow(/topic_media/);
+    });
+
+    it('rejects truncated tables before restore', async () => {
+        const backup = await service.exportAllUserData();
+        backup.activity_logs.pop();
+        await expect(service.restoreData(backup)).rejects.toThrow(/activity_logs/);
+    });
 
     it('exports all rows of big tables', async () => {
         const backup = await service.exportAllUserData();
