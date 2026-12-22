@@ -1,0 +1,62 @@
+name: Skill Tracker CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+# Build and test against placeholders, including on PRs from forks.
+env:
+  CI: 'true'
+  SUPABASE_URL: https://skilltracker.invalid
+  SUPABASE_KEY: ci-placeholder-key
+
+jobs:
+  build:
+    name: Production build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Compile Angular and check production budgets
+        run: npm run build -- --configuration production
+      - name: Check static output
+        working-directory: dist/skilltracker/browser
+        run: |
+          test -s index.html
+          test -s ngsw.json
+          test -s assets/pdf.worker.min.mjs
+
+  test:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Generate test environment
+        run: node set-env.js
+      - name: Run Angular tests once
+        run: npm test -- --watch=false
