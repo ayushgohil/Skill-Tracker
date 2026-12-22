@@ -133,7 +133,7 @@ export class TopicsService {
 
                     return {
                         ...t,
-                        completed: p?.completed ?? false,
+                        completed: topicSubtopics.length ? topicSubtopics.every(s => s.completed) : (p?.completed ?? false),
                         notes: '',
                         subtopics: topicSubtopics as Subtopic[],
                         partner_completed: partnerDone

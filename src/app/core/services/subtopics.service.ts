@@ -3,12 +3,13 @@ import { Injectable } from '@angular/core';
 import { supabase } from '../supabase.client';
 import { Subtopic } from '../models';
 import { ActivityService } from './activity.service';
+import { AuthService } from './auth.service';
 import { CacheService } from './cache.service';
 
 @Injectable({ providedIn: 'root' })
 export class SubtopicsService {
 
-    constructor(private activityService: ActivityService, private cacheService: CacheService) {}
+    constructor(private activityService: ActivityService, private cacheService: CacheService, private auth: AuthService) {}
 
     async getSubtopicsForTopic(topicId: string): Promise<Subtopic[]> {
         const cacheKey = `subtopics_for_topic_${topicId}`;
@@ -27,46 +28,42 @@ export class SubtopicsService {
         return data as Subtopic[];
     }
 
-    async addSubtopic(topicId: string, title: string): Promise<Subtopic> {
-        const { data: { user } } = await supabase.auth.getUser();
+    private readonly pending = new Map<string, Promise<void>>();
 
-        // Get current count for ordering across all subtopics in this topic
-        const { count, error: countErr } = await supabase
-            .from('subtopics')
-            .select('*', { count: 'exact', head: true })
-            .eq('topic_id', topicId);
-        if (countErr) throw countErr;
-
-        const { data, error } = await supabase
-            .from('subtopics')
-            .insert({
-                user_id: user!.id,
-                topic_id: topicId,
-                title,
-                completed: false,
-                notes: '',
-                order: count ?? 0
-            })
-            .select()
-            .single();
-        if (error) throw error;
-        
-        this.cacheService.clearSubjects();
-        return data as Subtopic;
+    // The RPC commits both rows together. Queue locally so clicks arrive in order.
+    private change(topicId: string, params: Record<string, unknown>): Promise<Subtopic> {
+        const userId = this.auth.currentUser()?.id;
+        if (!userId) return Promise.reject(new Error('Sign in before editing subtopics.'));
+        const key = `${userId}:${topicId}`;
+        const previous = this.pending.get(key) ?? Promise.resolve();
+        const write = previous.then(async () => {
+            if (this.auth.currentUser()?.id !== userId) throw new Error('Account changed.');
+            this.cacheService.incrementDbCall('change_subtopic');
+            const { data, error } = await supabase.rpc('change_subtopic', { p_topic_id: topicId, ...params });
+            if (error) throw error;
+            this.cacheService.clearSubjects();
+            this.cacheService.clear(`subtopics_for_topic_${topicId}`);
+            void this.activityService.syncActivity();
+            return data as Subtopic;
+        });
+        const release = () => {
+            if (this.pending.get(key) === tail) this.pending.delete(key);
+        };
+        const tail = write.then(release, release);
+        this.pending.set(key, tail);
+        return write;
     }
 
-    async toggleSubtopic(id: string, completed: boolean): Promise<void> {
-        this.cacheService.incrementDbCall('toggleSubtopic');
-        const { error } = await supabase
-            .from('subtopics')
-            .update({ completed })
-            .eq('id', id);
-        if (error) throw error;
-        
-        this.cacheService.clearSubjects();
-        // syncActivity recomputes today's count from the DB, so it's idempotent
-        // regardless of how many times a subtopic is toggled.
-        this.activityService.syncActivity();
+    addSubtopic(topicId: string, title: string): Promise<Subtopic> {
+        return this.change(topicId, { p_action: 'add', p_title: title });
+    }
+
+    async toggleSubtopic(topicId: string, id: string, completed: boolean): Promise<void> {
+        await this.change(topicId, { p_action: 'toggle', p_child_id: id, p_completed: completed });
+    }
+
+    async deleteSubtopic(topicId: string, id: string): Promise<void> {
+        await this.change(topicId, { p_action: 'delete', p_child_id: id });
     }
 
     async updateSubtopicNotes(id: string, notes: string): Promise<void> {
@@ -78,30 +75,4 @@ export class SubtopicsService {
         if (error) throw error;
         this.cacheService.clearSubjects();
     }
-
-    async deleteSubtopic(id: string): Promise<void> {
-        this.cacheService.incrementDbCall('deleteSubtopic');
-        const { error } = await supabase
-            .from('subtopics')
-            .delete()
-            .eq('id', id);
-        if (error) throw error;
-        this.cacheService.clearSubjects();
-    }
-
-    async updateTopicProgress(topicId: string, completed: boolean): Promise<void> {
-        this.cacheService.incrementDbCall('updateTopicProgress');
-        const { data: { user } } = await supabase.auth.getUser();
-        const { error } = await supabase
-            .from('user_progress')
-            .upsert({
-                user_id: user!.id,
-                topic_id: topicId,
-                completed,
-                updated_at: new Date().toISOString()
-            }, { onConflict: 'user_id,topic_id' });
-        if (error) throw error;
-        this.cacheService.clearSubjects();
-    }
 }
-

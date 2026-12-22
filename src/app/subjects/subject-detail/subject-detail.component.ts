@@ -214,10 +214,10 @@ export class SubjectDetailComponent implements OnInit, OnDestroy {
     private withoutPendingDeletes(topics: TopicWithProgress[]): TopicWithProgress[] {
         return topics
             .filter(t => !this.pendingDelete.isPending(`topic:${t.id}`))
-            .map(t => ({
-                ...t,
-                subtopics: t.subtopics.filter(s => !this.pendingDelete.isPending(`subtopic:${s.id}`))
-            }));
+            .map(t => {
+                const subtopics = t.subtopics.filter(s => !this.pendingDelete.isPending(`subtopic:${s.id}`));
+                return { ...t, subtopics, completed: subtopics.length ? subtopics.every(s => s.completed) : t.completed };
+            });
     }
 
     // ── Sort ───────────────────────────────────────────
@@ -410,58 +410,37 @@ export class SubjectDetailComponent implements OnInit, OnDestroy {
     }
 
     // ── Subtopic Toggled (optimistic, no reload) ──────
-    onSubtopicToggled(event: SubtopicToggleEvent) {
-        // Capture previous topic state for rollback context
-        const prevTopic = this.topics().find(t => t.id === event.topicId);
-        const wasCompleted = prevTopic?.completed ?? false;
+    private readonly ticks = new Map<string, { confirmed: boolean; failed: boolean; latest: SubtopicToggleEvent }>();
 
-        // 1. Optimistic signal update — flip subtopic and recompute topic.completed
-        this.topics.update(topics =>
-            topics.map(t => {
-                if (t.id !== event.topicId) return t;
-                const updatedSubtopics = t.subtopics.map(s =>
-                    s.id === event.subtopicId ? { ...s, completed: event.completed } : s
-                );
-                const allDone = updatedSubtopics.length > 0 &&
-                    updatedSubtopics.every(s => s.completed);
-                return { ...t, subtopics: updatedSubtopics, completed: allDone };
-            })
-        );
-
-        // 2. Read the updated topic state from signal
-        const updatedTopic = this.topics().find(t => t.id === event.topicId);
-        const nowComplete = updatedTopic?.completed ?? false;
-
-        // 3. Fire-and-forget background save. The topic-level progress is only synced
-        //    after the tick itself was saved.
-        this.subtopicsService.toggleSubtopic(event.subtopicId, event.completed)
-            .then(() => {
-                if (nowComplete !== wasCompleted) {
-                    this.syncTopicProgress(event.topicId, nowComplete);
-                }
-            }, () => {
-                // Undo just this tick (and the topic's automatic state that came from it)
-                this.topics.update(topics => topics.map(t => {
-                    if (t.id !== event.topicId) return t;
-                    return {
-                        ...t,
-                        subtopics: t.subtopics.map(s =>
-                            s.id === event.subtopicId ? { ...s, completed: !event.completed } : s
-                        ),
-                        completed: wasCompleted
-                    };
-                }));
-                this.saveFailed('update the subtopic', () => this.onSubtopicToggled(event));
-            });
+    private showTick(event: SubtopicToggleEvent, completed: boolean) {
+        this.topics.update(topics => topics.map(t => {
+            if (t.id !== event.topicId || !t.subtopics.some(s => s.id === event.subtopicId)) return t;
+            const subtopics = t.subtopics.map(s => s.id === event.subtopicId ? { ...s, completed } : s);
+            return { ...t, subtopics, completed: subtopics.every(s => s.completed) };
+        }));
     }
 
-    /** Keeps the topic's own progress row in step with its subtopics (retryable). */
-    private syncTopicProgress(topicId: string, completed: boolean) {
-        this.subtopicsService.updateTopicProgress(topicId, completed)
-            .catch(() => this.saveFailed(
-                "update the topic's progress",
-                () => this.syncTopicProgress(topicId, completed)
-            ));
+    onSubtopicToggled(event: SubtopicToggleEvent) {
+        const { topicId, subtopicId, completed } = event;
+        const child = this.topics().find(t => t.id === topicId)?.subtopics.find(s => s.id === subtopicId);
+        if (!child) return;
+        const state = this.ticks.get(subtopicId) ?? { confirmed: child.completed, failed: false, latest: event };
+        state.latest = event;
+        state.failed = false;
+        this.ticks.set(subtopicId, state);
+        this.showTick(event, completed);
+
+        this.subtopicsService.toggleSubtopic(topicId, subtopicId, completed).then(() => {
+            state.confirmed = completed;
+            if (state.latest === event) this.ticks.delete(subtopicId);
+        }, () => {
+            if (state.latest !== event) return;
+            state.failed = true;
+            this.showTick(event, state.confirmed);
+            this.saveFailed('update the subtopic', () => {
+                if (!this.destroyed && this.ticks.get(subtopicId)?.latest === event) this.onSubtopicToggled(event);
+            });
+        });
     }
 
     // ── Subtopic Added (optimistic, no reload) ────────
@@ -479,10 +458,6 @@ export class SubjectDetailComponent implements OnInit, OnDestroy {
                     return { ...t, subtopics: updatedSubtopics, completed: allDone };
                 })
             );
-
-            // Sync topic progress (new incomplete subtopic → topic not complete)
-            this.subtopicsService.updateTopicProgress(event.topicId, false)
-                .catch(() => { /* best-effort */ });
 
             this.toast.success('Subtopic added.');
         } catch {
@@ -519,20 +494,15 @@ export class SubjectDetailComponent implements OnInit, OnDestroy {
             key: `subtopic:${event.subtopicId}`,
             message: `Subtopic "${removed.title}" deleted.`,
             commit: async () => {
-                await this.subtopicsService.deleteSubtopic(event.subtopicId);
-
-                // Sync topic progress if subtopics remain
-                const current = this.topics().find(t => t.id === event.topicId);
-                if (current && current.subtopics.length > 0) {
-                    const allDone = current.subtopics.every(s => s.completed);
-                    this.subtopicsService.updateTopicProgress(event.topicId, allDone)
-                        .catch(() => { /* best-effort */ });
-                }
+                await this.subtopicsService.deleteSubtopic(event.topicId, event.subtopicId);
+                this.ticks.delete(event.subtopicId);
             },
             undo: () => this.topics.update(topics => topics.map(t => {
                 if (t.id !== event.topicId || t.subtopics.some(s => s.id === removed.id)) return t;
                 const restored = [...t.subtopics];
-                restored.splice(Math.min(index, restored.length), 0, removed);
+                const tick = this.ticks.get(removed.id);
+                restored.splice(Math.min(index, restored.length), 0,
+                    tick?.failed ? { ...removed, completed: tick.confirmed } : removed);
                 return { ...t, subtopics: restored, completed: restored.every(s => s.completed) };
             })),
             failMessage: `Couldn't delete subtopic "${removed.title}". It has been put back.`
