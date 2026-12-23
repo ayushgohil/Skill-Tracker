@@ -3,32 +3,47 @@ import {
     afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef,
     inject, PLATFORM_ID, signal, viewChild
 } from '@angular/core';
+import { Meta, Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 import { ThemeService } from '../core/services/theme.service';
 import { HeroEffectsDirective, makeMosaic, wipeTheme } from './hero-effects';
 import { LearningDemoComponent } from './learning-demo.component';
-import { StudyStoryComponent } from './study-story.component';
+import { TopicCollectionComponent } from './topic-collection.component';
 import { FocusDemoComponent } from './focus-demo.component';
 import { heatLevel, history, initialTopics, sampleTopics } from './sample-grid';
 
 @Component({
     selector: 'app-landing',
     standalone: true,
-    imports: [RouterLink, StudyStoryComponent, FocusDemoComponent, LearningDemoComponent, HeroEffectsDirective],
+    imports: [RouterLink, TopicCollectionComponent, FocusDemoComponent, LearningDemoComponent, HeroEffectsDirective],
     templateUrl: './landing.component.html',
     styleUrls: ['./landing.component.css', './hero.css'],
     changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class LandingComponent {
     readonly theme = inject(ThemeService);
-    readonly heroCount = signal(initialTopics.filter(Boolean).length);
-    readonly storyCount = signal(0);
-    readonly today = computed(() => this.heroCount() + this.storyCount());
+    readonly completed = signal(initialTopics);
+    readonly finished = computed(() => sampleTopics.filter((_, i) => this.completed()[i]));
+    readonly today = computed(() => this.finished().length);
+    readonly candidates = computed(() => [
+        ...sampleTopics.filter((_, i) => !this.completed()[i]), 'Binary search', 'Sorting', 'Trees', 'Graphs'
+    ]);
+    readonly stars = signal<string[]>([]);
+
+    toggleStar(topic: string) {
+        this.stars.update(current => {
+            if (current.includes(topic)) return current.filter(item => item !== topic);
+            if (current.length >= 3 || !this.candidates().includes(topic)) return current;
+            return [...current, topic];
+        });
+    }
+
     private readonly wave = viewChild.required<ElementRef<HTMLElement>>('wave');
 
-    updateHero(count: number) {
-        this.heroCount.set(count);
-        if (count === sampleTopics.length && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    updateHero(checked: boolean[]) {
+        this.completed.set(checked);
+        this.stars.update(current => current.filter(topic => this.candidates().includes(topic)));
+        if (this.today() === sampleTopics.length && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
             this.wave().nativeElement.animate?.([{ transform: 'translateX(100%)' }, { transform: 'translateX(-100%)' }],
                 { duration: 1460, delay: 700, easing: 'ease-in-out' });
         }
@@ -98,7 +113,17 @@ export class LandingComponent {
 
         const host = inject<ElementRef<HTMLElement>>(ElementRef);
         const destroy = inject(DestroyRef);
+        const title = inject(Title);
+        const meta = inject(Meta);
+        const previous = meta.getTag('name="description"')?.content;
+        // Apply the landing metadata after the router has assigned the route title.
         afterNextRender(() => {
+            title.setTitle('Everything you study, in one place. | Nextlyr Skill Tracker');
+            meta.updateTag({ name: 'description', content: 'Everything you study, in one place. Organize topics, notes, links and files, track your progress and plan your week with Nextlyr Skill Tracker. Free and open source.' });
+            destroy.onDestroy(() => {
+                if (previous !== undefined) meta.updateTag({ name: 'description', content: previous });
+                else meta.removeTag('name="description"');
+            });
             if (typeof IntersectionObserver === 'undefined') return;
             const observer = new IntersectionObserver(entries => {
                 for (const entry of entries) {

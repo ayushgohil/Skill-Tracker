@@ -10,7 +10,7 @@ import { initialTopics, heatLevel, history, sampleTopics } from './sample-grid';
 })
 export class LearningDemoComponent {
     readonly topics = sampleTopics;
-    readonly changed = output<number>();
+    readonly changed = output<boolean[]>();
     readonly todayCount = input.required<number>();
     readonly heatLevel = heatLevel;
     readonly checked = signal(initialTopics);
@@ -23,13 +23,13 @@ export class LearningDemoComponent {
 
     toggle(index: number) {
         this.checked.update(items => items.map((done, i) => i === index ? !done : done));
-        this.changed.emit(this.count());
+        this.changed.emit(this.checked());
         if (this.checked()[index]) this.reward(index);
     }
 
     reset() {
         this.checked.set(initialTopics);
-        this.changed.emit(this.count());
+        this.changed.emit(this.checked());
         this.host.nativeElement.querySelectorAll('.prize').forEach(node => node.remove());
     }
 
