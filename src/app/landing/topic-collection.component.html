@@ -1,0 +1,131 @@
+<section class="collection" aria-labelledby="one-title">
+    <div class="scroll-line" aria-hidden="true"></div>
+    <div class="pinned">
+        <div class="intro">
+            <div class="eyebrow"><i></i>Try it · Sample topic</div>
+            <h2 id="one-title">One topic. <span>Everything you need.</span></h2>
+            @if (together()) {
+                <p>Choose an item in Notes or Attachments to preview it.</p>
+            } @else {
+                <p>Pick a piece to preview it<span class="scroll-hint">, or scroll to bring them together</span>.</p>
+            }
+        </div>
+        <div class="board" [class.complete]="together()">
+            <div class="scatter">
+                <div class="spread">
+                    @for (piece of pieces; track piece.name; let i = $index) {
+                        <button type="button" class="loose" [attr.data-id]="i" (click)="preview(i)"
+                                [class.landed]="placed()[i]" [attr.aria-label]="'Preview ' + piece.name"
+                                [attr.inert]="placed()[i] ? '' : null">
+                            <span class="float">
+                                <span class="mini" aria-hidden="true">
+                                    @switch (i) {
+                                        @case (0) { <b>Halve the search<br>space each time.</b> }
+                                        @case (1) { <code><em>if</em> a[mid] &lt; x:<br>&nbsp; lo = mid <em>+ 1</em></code> }
+                                        @case (2) { <b>Binary search<br><small>Wikipedia</small></b> }
+                                        @case (3) { <i class="play"></i> }
+                                        @case (4) { <b>Study guide</b><i></i><i></i> }
+                                        @case (5) { <code><em>$</em> python search.py<br><em>Found 23</em></code> }
+                                        @case (6) { <span class="bars">@for (v of [9,18,12,25,34,15,22,29,8,14,26,16,9]; track $index) { <i [style.height.px]="v"></i> }</span> }
+                                    }
+                                </span>
+                                <span class="label"><svg viewBox="0 0 24 24"><path [attr.d]="piece.path"/></svg>{{piece.name}}</span>
+                            </span>
+                        </button>
+                    }
+                </div>
+            </div>
+
+            <article aria-label="Binary search sample topic">
+                <header>
+                    <span class="symbol"><svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1-2-2z M4 19a2 2 0 0 1 2-2h14 M9 3v7l2-2 2 2V3"/></svg></span>
+                    <div><small>Data structures</small><h3>Binary search</h3></div>
+                    <div class="tally" role="status" aria-atomic="true">
+                        <strong>{{together() ? '7 items, 1 place' : count() + ' of 7 items'}}</strong>
+                        <div aria-hidden="true">
+                            @for (piece of pieces; track piece.name) { <i [class.lit]="$index < count()"></i> }
+                        </div>
+                    </div>
+                    <button type="button" class="assemble" (click)="assemble()">
+                        @if (gathering()) {
+                            <svg viewBox="0 0 24 24"><path d="M3 4v6h6 M4 10a8 8 0 1 1 2 8"/></svg>Start over
+                        } @else {
+                            <svg viewBox="0 0 24 24"><path d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z"/></svg>Put it together
+                        }
+                    </button>
+                </header>
+                <div class="detail" aria-live="polite" aria-atomic="true">
+                    @switch (selected()) {
+                        @case (0) {
+                            <strong>Notes · Key idea</strong>
+                            <p>Start in the middle of a sorted list. If the value is too small, search the right half. Otherwise, check for a match or search left.</p>
+                        }
+                        @case (1) {
+                            <strong>Notes · Python</strong>
+                            <pre>mid = (lo + hi) // 2
+<span>if</span> a[mid] &lt; x:
+    lo = mid + 1</pre>
+                        }
+                        @case (2) {
+                            <strong>Notes · Further reading</strong>
+                            <p>See how binary search works on a sorted array.</p>
+                            <a href="https://en.wikipedia.org/wiki/Binary_search_algorithm" target="_blank" rel="noopener noreferrer">Binary search algorithm · Wikipedia
+                                <svg viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></svg>
+                            </a>
+                        }
+                        @case (4) {
+                            <div class="paper">
+                                <small>Study guide.pdf</small>
+                                <b>How many comparisons?</b>
+                                <span>At most 3 for 7 items. At most 4 for 15.</span>
+                            </div>
+                        }
+                        @case (5) {
+                            <img class="terminal" src="/landing/topic/search.webp" alt="Screenshot of a program finding 23 at index 5">
+                        }
+                        @case (6) {
+                            <strong>Attachments · Recap.mp3</strong>
+                            <p>Open this audio file in Google Drive or download it to listen.</p>
+                        }
+                        @default {
+                            <div class="demo-title">
+                                <strong>{{selected() === 3 ? 'Walkthrough.mp4' : 'Find 23 in a sorted list'}}</strong>
+                                @if (selected() === 3) {
+                                    <button class="again" (click)="play()">{{reduced() ? 'Next frame' : 'Replay'}}</button>
+                                }
+                            </div>
+                            <div class="array" aria-hidden="true">
+                                @for (v of values; track v) {
+                                    <b [class.dim]="selected() === 3 && frame() > 0 && v <= 12"
+                                       [class.mid]="v === 12 && selected() === 3 && !frame()"
+                                       [class.hit]="v === 23 && (selected() !== 3 || frame() > 0)">{{v}}</b>
+                                }
+                            </div>
+                            <p>{{selected() !== 3 ? 'Start with 12, then search the right half.' : ['23 is greater than 12.', 'Check the middle of the right half.', 'Found 23 at index 5.'][frame()]}}</p>
+                        }
+                    }
+                </div>
+                <div class="shelves">
+                    @for (group of groups; track group.label) {
+                        <div class="shelf">
+                            <h4>{{group.label}}</h4>
+                            <div class="slots">
+                                @for (i of group.items; track i) {
+                                    <button class="slot" type="button" [attr.data-id]="i" [class.filled]="arrived()[i]"
+                                            [attr.aria-pressed]="selected() === i" (click)="preview(i)">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="pieces[i].path"/></svg>
+                                        {{pieces[i].name}}
+                                    </button>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+            </article>
+        </div>
+        <p class="storage">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18a5 5 0 0 1-.4-10A7 7 0 0 1 19 10a4 4 0 0 1-1 8z M9 13l2 2 4-4"/></svg>
+            <span>Files are saved in your own Google Drive, up to 50 MB each.</span>
+        </p>
+    </div>
+</section>

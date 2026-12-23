@@ -46,12 +46,12 @@
                     </svg>
                     Your learning grid
                 </div>
-                <h1 id="intro-heading" aria-label="See what you've learned. Know what's next.">
-                    <span><b>See</b>&ngsp;<b>what</b></span>
-                    <span><b>you've</b>&ngsp;<b>learned.</b></span>
-                    <span><b>Know</b>&ngsp;<b>what's</b>&ngsp;<b>next.</b></span>
+                <h1 id="intro-heading" aria-label="Everything you study, in one place.">
+                    <span><b>Everything</b></span>
+                    <span><b>you</b>&ngsp;<b>study,</b></span>
+                    <span><b>in</b>&ngsp;<b>one</b>&ngsp;<b>place.</b></span>
                 </h1>
-                <p>Break subjects into topics. Tick them off as you learn and watch your grid fill up.</p>
+                <p>Keep notes, links and files with each topic so you can pick up where you left off.</p>
                 <div class="action">
                     <a class="btn-primary" routerLink="/auth/register">
                         Create account
@@ -67,41 +67,72 @@
         </div>
     </section>
 
-    <app-study-story (changed)="storyCount.set($event)" />
+    <app-topic-collection />
 
     <section class="activity-band band" aria-labelledby="days-heading">
         <div class="wrap">
             <div class="chapter-heading" data-reveal>
-                <div class="kicker"><i></i> Try it · Learning activity</div>
-                <h2 id="days-heading">Watch your grid fill up.</h2>
-                <p>Each square is a day. Hover or tap to see how many tasks you completed. Tick a topic above to update today’s count.</p>
+                <div class="kicker"><i></i> Try it · Sample week</div>
+                <h2 id="days-heading">What did you learn this week?</h2>
+                <p>Watch your grid fill up as you tick off topics. Review what you finished and star up to three topics to focus on.</p>
             </div>
-            <div class="explorer panel" appHeroEffects data-reveal>
-                <div class="map">
-                    <div class="map-title">
-                        <strong>Last 10 weeks</strong>
-                        <span>Sample activity</span>
+            <div class="week-grid">
+                <div class="explorer panel" appHeroEffects data-reveal>
+                    <div class="map">
+                        <div class="map-title">
+                            <strong>Last 10 weeks</strong>
+                            <span>Sample activity</span>
+                        </div>
+                        <div class="weeks" role="group" aria-label="Study days. Use the arrow keys to move between days.">
+                            @for (day of days; track $index; let i = $index) {
+                                @let count = countFor(i);
+                                <button type="button" class="cell" [attr.data-level]="heatLevel(count)"
+                                        [attr.aria-label]="day.label + ', ' + count + (count === 1 ? ' task completed' : ' tasks completed')"
+                                        [attr.aria-pressed]="activeDay() === i" [attr.tabindex]="activeDay() === i ? 0 : -1"
+                                        [style.--delay]="(i - i % 7) * 8 + 'ms'"
+                                        (pointerenter)="activeDay.set(i)" (focus)="activeDay.set(i)"
+                                        (click)="activeDay.set(i)" (keydown)="moveDay($event,i)"></button>
+                            }
+                        </div>
+                        <div class="legend" aria-hidden="true">
+                            Less <i data-level="0"></i><i data-level="1"></i><i data-level="2"></i><i data-level="3"></i><i data-level="4"></i> More
+                        </div>
                     </div>
-                    <div class="weeks" role="group" aria-label="Study days. Use the arrow keys to move between days.">
-                        @for (day of days; track $index; let i = $index) {
-                            @let count = countFor(i);
-                            <button type="button" class="cell" [attr.data-level]="heatLevel(count)"
-                                    [attr.aria-label]="day.label + ', ' + count + (count === 1 ? ' task completed' : ' tasks completed')"
-                                    [attr.aria-pressed]="activeDay() === i" [attr.tabindex]="activeDay() === i ? 0 : -1"
-                                    [style.--delay]="(i - i % 7) * 8 + 'ms'"
-                                    (pointerenter)="activeDay.set(i)" (focus)="activeDay.set(i)"
-                                    (click)="activeDay.set(i)" (keydown)="moveDay($event,i)"></button>
-                        }
-                    </div>
-                    <div class="legend" aria-hidden="true">
-                        Less <i data-level="0"></i><i data-level="1"></i><i data-level="2"></i><i data-level="3"></i><i data-level="4"></i> More
+                    <div class="day-info" aria-live="polite" aria-atomic="true">
+                        @let total = countFor(activeDay());
+                        <div class="map-title"><strong>{{days[activeDay()].label}}</strong></div>
+                        <div class="stat"><b>{{total}}</b>{{total === 1 ? 'task' : 'tasks'}} completed</div>
+                        <button class="return" (click)="activeDay.set(todayIndex)">Back to today <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
                     </div>
                 </div>
-                <div class="day-info" aria-live="polite" aria-atomic="true">
-                    @let total = countFor(activeDay());
-                    <div class="map-title"><strong>{{days[activeDay()].label}}</strong></div>
-                    <div class="stat"><b>{{total}}</b>{{total === 1 ? 'task' : 'tasks'}} completed</div>
-                    <button class="return" (click)="activeDay.set(todayIndex)">Back to today <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+                <div class="review panel" data-reveal>
+                    <div class="map-title"><strong>Weekly review</strong><span>Data structures</span></div>
+                    <h3>Completed this week</h3>
+                    <div class="done-list" aria-live="polite">
+                        @for (topic of finished(); track topic) {
+                            <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>{{topic}}</span>
+                        } @empty {
+                            <span>Tick a topic in the first card to see it here.</span>
+                        }
+                    </div>
+                    <div class="choose">
+                        <h3>Pick your focus</h3>
+                        <strong aria-live="polite">{{stars().length}} of 3 starred</strong>
+                    </div>
+                    <div class="options" role="group" aria-label="Star up to three unfinished topics">
+                        @for (topic of candidates(); track topic) {
+                            @let picked = stars().includes(topic);
+                            <button type="button" class="focus-pick" [attr.aria-pressed]="picked"
+                                    [attr.aria-disabled]="!picked && stars().length === 3"
+                                    (click)="toggleStar(topic)">
+                                <svg viewBox="0 0 24 24" aria-hidden="true">
+                                    <path d="m12 2 3.1 6.3 7 .95-5.1 4.95 1.2 7L12 18l-6.2 3.2 1.2-7-5.1-4.95 7-.95z"/>
+                                </svg>
+                                {{topic}}
+                            </button>
+                        }
+                    </div>
+                    <p class="hint">{{stars().length === 3 ? 'Unstar a topic to make room for another.' : 'Select a star to add or remove a topic.'}}</p>
                 </div>
             </div>
         </div>
@@ -172,11 +203,46 @@
     </section>
 
     <ul class="wrap tools" data-reveal aria-label="More features">
-        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 10h18"/></svg>Files in your own Google Drive</li>
-        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h9l5 5v13H5zM14 3v5h5M9 12h6m-6 4h4"/></svg>Built-in PDF viewer</li>
-        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2"/></svg>Backup and restore</li>
-        <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M11 18h2"/></svg>Install on your phone</li>
-        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z"/></svg>Light and dark themes</li>
+        <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0zm-2 5 6 6"/></svg>
+            <strong>Search and filter</strong>
+            <span>Search subject and topic titles. Filter by progress.</span>
+        </li>
+        <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3"/></svg>
+            <strong>Drag to reorder</strong>
+            <span>Arrange subjects and topics in your own order.</span>
+        </li>
+        <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 10l6 6M3 10h11a7 7 0 0 1 7 7v2"/></svg>
+            <strong>Undo delete</strong>
+            <span>Bring back a subject or topic right after deleting it.</span>
+        </li>
+        <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 10h18"/></svg>
+            <strong>Your Google Drive</strong>
+            <span>Keep attachments in your own Drive.</span>
+        </li>
+        <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h9l5 5v13H5zM14 3v5h5M9 12h6m-6 4h4"/></svg>
+            <strong>Built-in PDF viewer</strong>
+            <span>Read a PDF without leaving the app.</span>
+        </li>
+        <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2"/></svg>
+            <strong>Backup and restore</strong>
+            <span>Export a backup and restore it later.</span>
+        </li>
+        <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5q0-3 3-3h8q3 0 3 3v14q0 3-3 3H8q-3 0-3-3zM11 18h2"/></svg>
+            <strong>Install on your phone</strong>
+            <span>Open Skill Tracker from your home screen.</span>
+        </li>
+        <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z"/></svg>
+            <strong>Light and dark themes</strong>
+            <span>Choose the theme that suits you.</span>
+        </li>
     </ul>
 
     <section class="closing" appHeroEffects>

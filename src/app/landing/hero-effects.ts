@@ -143,7 +143,8 @@ export function wipeTheme(button: HTMLElement, toggle: () => void) {
     }
     host.append(snapshot);
     snapshot.getAnimations({ subtree: true }).forEach(animation => {
-        if (!animation.timeline || animation.timeline === document.timeline) animation.finish();
+        if (animation.effect?.getTiming().iterations === Infinity) animation.pause();
+        else if (!animation.timeline || animation.timeline === document.timeline) animation.finish();
     });
     toggle();
     const mask = (r: number) => `path(evenodd, "M0 0H${innerWidth}V${innerHeight}H0Z M${x-r} ${y}a${r} ${r} 0 1 0 ${r*2} 0a${r} ${r} 0 1 0 ${-r*2} 0Z")`;

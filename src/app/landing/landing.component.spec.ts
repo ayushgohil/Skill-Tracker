@@ -3,6 +3,7 @@ import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 import { heatLevel } from './sample-grid';
 import { LandingComponent } from './landing.component';
+import { TopicCollectionComponent } from './topic-collection.component';
 
 describe('LandingComponent', () => {
     function media(...queries: string[]) {
@@ -120,21 +121,94 @@ describe('LandingComponent', () => {
         expect(progress()).toEqual(['50', '25']);
     });
 
-    it('carries a new topic through all three stacked steps without animation', () => {
+    it('organizes the sample into topic notes and attachments without completing a task', () => {
         media('(prefers-reduced-motion: reduce)');
         const fixture = TestBed.createComponent(LandingComponent);
         fixture.detectChanges();
         const root: HTMLElement = fixture.nativeElement;
-        expect(root.querySelectorAll('.window').length).toBe(3);
-        root.querySelector<HTMLButtonElement>('.composer button')!.click();
+        const loose = root.querySelectorAll<HTMLButtonElement>('.loose');
+        expect(loose.length).toBe(7);
+        loose[1].click();
         fixture.detectChanges();
-        const items = root.querySelectorAll<HTMLButtonElement>('.window button.item');
-        expect(items[3].textContent).toContain('Flexbox');
-        items[3].click();
+        expect(root.querySelector('.detail pre')?.textContent).toContain('a[mid]');
+        root.querySelector<HTMLButtonElement>('.assemble')!.click();
         fixture.detectChanges();
-        expect(root.querySelector('.pane [role=status]')?.textContent).toContain('1 of 4');
-        expect(root.querySelector('.day-info .stat b')?.textContent).toBe('2');
-        expect(root.querySelector('.day-info')?.textContent).not.toContain('Flexbox');
+        expect(root.querySelector('.tally')?.textContent).toContain('7 items, 1 place');
+        const shelves = root.querySelectorAll('.shelf');
+        expect(shelves[0].querySelectorAll('.filled').length).toBe(3);
+        expect(shelves[0].textContent).toMatch(/Note.*Code.*Link/);
+        expect(shelves[1].querySelectorAll('.filled').length).toBe(4);
+        expect(root.querySelector('.day-info .stat b')?.textContent).toBe('1');
+        root.querySelector<HTMLButtonElement>('.slot[data-id="6"]')!.click();
+        fixture.detectChanges();
+        expect(root.querySelector('.detail')?.textContent).toContain('Google Drive');
+        expect(root.querySelector('.detail audio')).toBeNull();
+        root.querySelector<HTMLButtonElement>('.assemble')!.click();
+        fixture.detectChanges();
+        expect(root.querySelectorAll('.filled').length).toBe(0);
+    });
+
+    it('gathers the mobile pieces once on entry and leaves a reset under manual control', () => {
+        media('(max-width: 980px)');
+        let enter!: (ratio: number) => void;
+        const disconnect = vi.fn();
+        vi.stubGlobal('IntersectionObserver', class {
+            disconnect = disconnect;
+            constructor(private callback: IntersectionObserverCallback) {}
+            observe(target: Element) {
+                expect(target.tagName).toBe('ARTICLE');
+                enter = ratio => this.callback(
+                    [{ target, intersectionRatio: ratio } as IntersectionObserverEntry],
+                    this as unknown as IntersectionObserver
+                );
+            }
+        });
+        const fixture = TestBed.createComponent(TopicCollectionComponent);
+        fixture.detectChanges();
+        const demo = fixture.componentInstance;
+        enter(.2);
+        expect(demo.count()).toBe(0);
+        enter(.6);
+        expect(demo.count()).toBe(7);
+        expect(disconnect).toHaveBeenCalledOnce();
+        demo.assemble();
+        enter(.9);
+        expect(demo.count()).toBe(0);
+        demo.assemble();
+        expect(demo.count()).toBe(7);
+    });
+
+    it('starts gathered on phones with reduced motion and still allows a reset', () => {
+        media('(max-width: 980px)', '(prefers-reduced-motion: reduce)');
+        const fixture = TestBed.createComponent(TopicCollectionComponent);
+        fixture.detectChanges();
+        const demo = fixture.componentInstance;
+        expect(demo.count()).toBe(7);
+        demo.assemble();
+        expect(demo.count()).toBe(0);
+    });
+
+    it('keeps the recap in sync and limits weekly focus to three unfinished topics', () => {
+        const fixture = TestBed.createComponent(LandingComponent);
+        fixture.detectChanges();
+        const root: HTMLElement = fixture.nativeElement;
+        const stars = root.querySelectorAll<HTMLButtonElement>('.focus-pick');
+        expect(root.querySelector('.done-list')?.textContent).toContain('Arrays');
+        expect(root.querySelector('.options')?.textContent).not.toContain('Arrays');
+        for (let i = 0; i < 4; i++) stars[i].click();
+        fixture.detectChanges();
+        const picked = () => root.querySelectorAll('.focus-pick[aria-pressed=true]').length;
+        expect(picked()).toBe(3);
+        expect(stars[3].getAttribute('aria-disabled')).toBe('true');
+        stars[1].click();
+        stars[3].click();
+        fixture.detectChanges();
+        expect(stars[3].getAttribute('aria-pressed')).toBe('true');
+        root.querySelector<HTMLButtonElement>('.topic:nth-child(2)')!.click();
+        fixture.detectChanges();
+        expect(picked()).toBe(2);
+        expect(root.querySelector('.done-list')?.textContent).toContain('Linked lists');
+        expect(root.querySelector('.options')?.textContent).not.toContain('Linked lists');
     });
 
     it('matches the count ranges in the profile activity legend', () => {
