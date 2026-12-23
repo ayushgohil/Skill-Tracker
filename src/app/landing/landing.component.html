@@ -1,103 +1,170 @@
-<header class="wrap">
-    <a class="brand" routerLink="/">
-        <img src="icons/logo-96.png" width="36" height="36" alt="">
-        <span>Nextlyr <span class="product">Skill Tracker</span></span>
-    </a>
-    <nav aria-label="Account">
-        <a routerLink="/auth/login">Sign in</a>
-        <a class="btn-primary" routerLink="/auth/register">Create account</a>
-    </nav>
+<header class="masthead">
+    <div class="wrap">
+        <a class="brand" routerLink="/">
+            <img src="icons/logo-96.png" width="36" height="36" alt="">
+            <span>Nextlyr <span class="product">Skill Tracker</span></span>
+        </a>
+        <nav aria-label="Account">
+            <button type="button" class="theme-switch" (click)="theme.toggle()"
+                    [attr.aria-label]="theme.isDark() ? 'Switch to light mode' : 'Switch to dark mode'">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    @if (theme.isDark()) {
+                        <circle cx="12" cy="12" r="4"/>
+                        <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>
+                    } @else {
+                        <path d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/>
+                    }
+                </svg>
+            </button>
+            <a routerLink="/auth/login">Sign in</a>
+            <a class="btn-primary" routerLink="/auth/register">Create account</a>
+        </nav>
+    </div>
 </header>
 
 <main>
-    <section class="intro wrap">
-        <h1>See what you've learned. <span>Know what's next.</span></h1>
-        <p>Organize your subjects, keep notes and files together, and track your progress as you study.</p>
-        <div class="action">
-            <a class="btn-primary" routerLink="/auth/register">
-                Create account
-                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
-            </a>
-            Free and open source
+    <section class="hero" aria-labelledby="intro-heading">
+        <div class="intro">
+            <h1 id="intro-heading">See what you've learned. <span>Know what's next.</span></h1>
+            <p>Organize your subjects, keep notes and track your progress in one free, open-source study app.</p>
+            <div class="action">
+                <a class="btn-primary" routerLink="/auth/register">
+                    Create account
+                    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+                </a>
+            </div>
         </div>
-        <div class="dashboards">
-            <picture class="browser">
-                <source media="(min-width: 761px)" srcset="landing/dashboard-web.webp" width="2304" height="1530">
-                <img src="landing/dashboard-mobile.webp" width="1170" height="2232" fetchpriority="high"
-                     alt="Nextlyr dashboard showing a study streak and progress in DSA and React">
+
+        @let mode = theme.theme();
+        <button class="devices" type="button" aria-label="Enlarge dashboard preview" aria-haspopup="dialog"
+                (click)="preview.showModal()">
+            @if (!phoneOnly()) {
+                <span class="device laptop">
+                    <picture>
+                        <source media="(max-width: 760px)" [srcset]="'landing/hero/web-' + mode + '-820.webp'">
+                        <img width="1640" height="918" fetchpriority="high" alt="Dashboard with progress by subject"
+                             [src]="'landing/hero/web-' + mode + '-1640.webp'">
+                    </picture>
+                    <span class="base"></span>
+                </span>
+                <span class="device tablet">
+                    <picture>
+                        <source media="(max-width: 760px)" [srcset]="'landing/hero/tablet-' + mode + '-400.webp'">
+                        <img width="800" height="954" alt="" [src]="'landing/hero/tablet-' + mode + '-800.webp'">
+                    </picture>
+                </span>
+            }
+            <span class="device handset">
+                <picture>
+                    <source media="(600px <= width <= 760px)" [srcset]="'landing/hero/phone-' + mode + '-300.webp'">
+                    <img width="600" height="1145" [attr.fetchpriority]="phoneOnly() ? 'high' : 'auto'"
+                         [alt]="phoneOnly() ? 'Dashboard with progress by subject' : ''" [src]="'landing/hero/phone-' + mode + '-600.webp'">
+                </picture>
+            </span>
+            <span class="enlarge">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="10" cy="10" r="7"/><path d="M15 15l6 6M7 10h6m-3-3v6"/>
+                </svg>
+                Enlarge dashboard
+            </span>
+        </button>
+
+        <dialog #preview aria-label="Dashboard preview" (click)="$event.target === preview && preview.close()">
+            <div class="preview-controls">
+                <button type="button" aria-label="Close dashboard preview" (click)="preview.close()">
+                    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg>
+                </button>
+            </div>
+            <picture>
+                <source media="(width < 600px)" [srcset]="'landing/hero/phone-' + mode + '-600.webp'">
+                <source media="(max-width: 950px)" [srcset]="'landing/hero/tablet-' + mode + '-800.webp'">
+                <img loading="lazy" alt="Nextlyr dashboard showing mastery, a study streak and progress in DSA and React"
+                     [src]="'landing/hero/web-' + mode + '-1640.webp'">
             </picture>
-            <picture class="phone" aria-hidden="true">
-                <source media="(min-width: 761px)" srcset="landing/dashboard-mobile.webp">
-                <img src="landing/dashboard-mobile.webp" width="1170" height="2232" alt="">
-            </picture>
+        </dialog>
+    </section>
+
+
+    @let variant = device() + '-' + mode + '.webp';
+    <section class="organize band">
+        <div class="wrap split">
+            <div data-reveal>
+                <h2>Break subjects into topics.</h2>
+                <p>Add subtopics, notes and files to each topic. Check off each step as you finish it.</p>
+                <app-study-clip class="check" label="topic preview"
+                    [file]="'landing/study/check-' + device() + '-' + mode"
+                    description="Checking off Binary Search in a list of DSA topics." />
+            </div>
+            <div class="subject stage" data-reveal>
+                <img loading="lazy" [src]="'landing/study/subject-' + variant"
+                     alt="Dependency Injection topic with notes, an Add Media button and a completed subtopic">
+            </div>
         </div>
     </section>
 
-    <section class="paper">
+    <section class="routine band">
         <div class="wrap split">
             <div>
-                <h2>Break a subject into smaller steps.</h2>
-                <p>Divide a subject into topics and subtopics. Add notes and files to each topic, then check off what you finish.</p>
+                <div data-reveal>
+                    <h2>Stay consistent.</h2>
+                    <p>See which days you finished tasks. Review your week and choose what to focus on next.</p>
+                </div>
+                <div class="heatmap" data-reveal>
+                    <img loading="lazy" [src]="'landing/study/heatmap-' + variant"
+                         alt="Activity heatmap showing a study streak and tasks completed on a selected day">
+                </div>
             </div>
-            <picture class="browser">
-                <source media="(min-width: 761px)" srcset="landing/subject-web.webp" width="1664" height="1572">
-                <img src="landing/subject-mobile.webp" width="1170" height="2094" loading="lazy"
-                     alt="Dependency Injection topic with notes, an Add Media button and a completed subtopic">
-            </picture>
+            <div class="weekly" data-reveal>
+                <img loading="lazy" [src]="'landing/study/weekly-' + variant"
+                     alt="Completed this week card listing Arrays, Strings, Hashing and Sorting">
+            </div>
         </div>
     </section>
 
-    <section class="wrap routine">
-        <h2>Stay consistent.</h2>
-        <div class="screens">
-            <figure>
-                <figcaption>See which days you finished tasks.</figcaption>
-                <picture class="browser">
-                    <source media="(min-width: 761px)" srcset="landing/heatmap-web.webp" width="1536" height="660">
-                    <img src="landing/heatmap-mobile.webp" width="1170" height="870" loading="lazy"
-                         alt="Activity heatmap with a study streak and a selected day showing two completed tasks">
-                </picture>
-            </figure>
-            <figure>
-                <figcaption>Review your week and choose what to focus on next.</figcaption>
-                <picture class="browser">
-                    <source media="(min-width: 761px)" srcset="landing/weekly-web.webp" width="1360" height="1440">
-                    <img src="landing/weekly-mobile.webp" width="1170" height="2532" loading="lazy"
-                         alt="Weekly review listing four completed topics and a subject that needs attention">
-                </picture>
-            </figure>
-            <figure class="timer">
-                <figcaption>Use the Pomodoro timer to focus on one topic.</figcaption>
-                <picture class="browser">
-                    <source media="(min-width: 761px)" srcset="landing/timer-web.webp" width="2880" height="1800">
-                    <img src="landing/timer-mobile.webp" width="1170" height="750" loading="lazy"
-                         alt="Focus timer counting down during a Linux and Terminal Basics session">
-                </picture>
-            </figure>
+    <section class="focus band">
+        <div class="wrap split">
+            <div data-reveal>
+                <h2>One topic at a time.</h2>
+                <p>Start a Pomodoro timer on any topic. Study for 25 minutes, then take a five-minute break.</p>
+            </div>
+            <app-study-clip class="timer" data-reveal label="Pomodoro preview"
+                [file]="'landing/study/timer-' + device()"
+                description="The Pomodoro timer counting down during a Linux and Terminal Basics session." />
         </div>
     </section>
 
-    <section class="paper">
-        <div class="wrap split together">
-            <div>
+    <section class="together band">
+        <div class="wrap split">
+            <div data-reveal>
                 <h2>Study together.</h2>
-                <p>Share a subject with a study partner. Follow the same topics and see each other’s progress as you go.</p>
+                <p>Share a subject with a study partner. Work through the same topics at your own pace and see each other’s progress.</p>
             </div>
-            <picture class="browser">
-                <source media="(min-width: 761px)" srcset="landing/share-web.webp" width="1088" height="720">
-                <img src="landing/share-mobile.webp" width="1170" height="876" loading="lazy"
-                     alt="Study partner dialog showing a partner’s progress in DSA">
-            </picture>
+            <div class="partner stage" data-reveal>
+                <div class="share">
+                    <img loading="lazy" [src]="'landing/study/share-' + variant"
+                         alt="Study partner dialog showing a partner’s progress in DSA">
+                </div>
+            </div>
         </div>
     </section>
 
-    <ul class="wrap tools" aria-label="More features">
+    <ul class="wrap tools" data-reveal aria-label="More features">
         <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 10h18"/></svg>Files in your own Google Drive</li>
         <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h9l5 5v13H5zM14 3v5h5M9 12h6m-6 4h4"/></svg>Built-in PDF viewer</li>
         <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2"/></svg>Backup and restore</li>
         <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M11 18h2"/></svg>Install on your phone</li>
         <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z"/></svg>Light and dark themes</li>
     </ul>
+
+    <section class="closing">
+        <div class="wrap" data-reveal>
+            <h2>What will you study next?</h2>
+            <p>Start with one subject. Nextlyr is free and open source.</p>
+            <a class="btn-primary" routerLink="/auth/register">Create account
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+            </a>
+        </div>
+    </section>
 </main>
 
 <footer class="wrap">
