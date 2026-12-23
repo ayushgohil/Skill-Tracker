@@ -1,0 +1,41 @@
+<section class="focus" [class.running]="running()" appHeroEffects aria-labelledby="timer-title">
+    <div class="inside">
+        <div class="description">
+            <div class="kicker"><i></i> Try it · Pomodoro</div>
+            <h2 id="timer-title">One topic.<br>One timer.</h2>
+            <p>Focus for 25 minutes, then take a five-minute break. In this demo, skip ahead to the last three seconds.</p>
+        </div>
+        <div class="console">
+            <div class="state" aria-live="polite">
+                <i></i>
+                {{onBreak() ? 'Short break' : 'Focus'}} · {{ running() ? 'Running' : remaining() === (onBreak() ? 300 : 1500) ? 'Ready' : 'Paused' }}
+            </div>
+            <div class="clock" role="timer" [attr.aria-label]="label() + ' remaining'">
+                @for (digit of digits(); track $index; let i = $index) {
+                    @if (i === 2) { <span class="colon" aria-hidden="true"></span> }
+                    <span class="digit" aria-hidden="true">
+                        <span>{{digit}}</span>
+                        <span class="old-bottom"></span>
+                        <span class="old"></span>
+                        <span class="new">{{digit}}</span>
+                    </span>
+                }
+            </div>
+            <div class="actions">
+                <button class="start" (click)="toggle()">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        @if (running()) { <path d="M5 4h5v16H5zm9 0h5v16h-5z"/> }
+                        @else { <path d="M6 3v18l15-9z"/> }
+                    </svg>
+                    {{running() ? 'Pause' : 'Start'}}
+                </button>
+                <button class="skip" (click)="skip()">Skip ahead
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 5 9 7-9 7zm9 0 9 7-9 7z"/></svg>
+                </button>
+                <button class="reset-time" (click)="reset()" aria-label="Reset timer">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v6h6M3.5 10a8.5 8.5 0 1 1 1.6 7"/></svg>
+                </button>
+            </div>
+        </div>
+    </div>
+</section>

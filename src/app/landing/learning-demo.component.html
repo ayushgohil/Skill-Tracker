@@ -1,0 +1,65 @@
+<article aria-label="Try it with sample topics">
+    <div class="strip">
+        <div class="prompt">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4l6 16 2.5-7.5L20 10 4 4zM13 13l6 6"/></svg>
+            <strong>Try it</strong>
+            <span>Tick a topic</span>
+        </div>
+        <button type="button" class="reset" (click)="reset()" aria-label="Reset sample topics">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v6h6M3.5 10a8.5 8.5 0 1 1 1.6 7"/></svg>
+            Reset
+        </button>
+    </div>
+    <div class="body">
+        <div class="summary">
+            <div>
+                <h2>Data structures</h2>
+                <div class="score" aria-hidden="true">
+                    {{ count() }} of {{ topics.length }} topics
+                    <span class="xp">
+                        <svg viewBox="0 0 24 24"><path d="M14 2 4 14h7l-1 8 10-13h-7z"/></svg>
+                        <span class="counter" [style.--points]="xp()"></span> XP
+                    </span>
+                </div>
+                <span class="sr-only" role="status">{{ count() }} of {{ topics.length }} topics complete. {{ progress() }}%. {{ xp() }} XP.</span>
+            </div>
+            <div class="progress-dial" aria-hidden="true">
+                <svg viewBox="0 0 80 80">
+                    <circle cx="40" cy="40" r="35"/>
+                    <circle class="fill" cx="40" cy="40" r="35" pathLength="100" [attr.stroke-dashoffset]="100 - progress()"/>
+                </svg>
+                {{ progress() }}%
+            </div>
+        </div>
+        <div class="topics" role="group" aria-label="Sample topics">
+            @for (title of topics; track title; let i = $index) {
+                <button type="button" class="topic" role="checkbox" [attr.aria-checked]="checked()[i]"
+                        [attr.aria-label]="title" (click)="toggle(i)">
+                    <span class="box" aria-hidden="true">
+                        <svg viewBox="0 0 16 16"><path d="m3 8 3.4 3.4L13 4.8" pathLength="1"/></svg>
+                    </span>
+                    <span class="name">{{ title }}</span>
+                    <span class="reward">{{ checked()[i] ? 'Done' : '+100 XP' }}</span>
+                </button>
+            }
+        </div>
+        <div class="activity" aria-hidden="true">
+            <div class="caption">
+                <strong>Learning activity</strong>
+                <span>Today <svg viewBox="0 0 16 16"><path d="M8 2v11m-5-5 5 5 5-5"/></svg></span>
+            </div>
+            <div class="calendar">
+                @for (row of days; track $index; let r = $index) {
+                    @for (level of row; track $index; let c = $index) {
+                        @if (r === 0 && c === row.length - 1) {
+                            <span #today class="today" [attr.data-level]="heatLevel(todayCount())"></span>
+                        } @else {
+                            <span class="day" [attr.data-level]="level"
+                                  [attr.data-distance]="row.length - c + r - 1"></span>
+                        }
+                    }
+                }
+            </div>
+        </div>
+    </div>
+</article>
