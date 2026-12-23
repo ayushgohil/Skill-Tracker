@@ -1,11 +1,11 @@
-<header class="masthead">
+<header class="masthead" [class.night]="theme.isDark()" appHeroEffects>
     <div class="wrap">
         <a class="brand" routerLink="/">
             <img src="icons/logo-96.png" width="36" height="36" alt="">
             <span>Nextlyr <span class="product">Skill Tracker</span></span>
         </a>
         <nav aria-label="Account">
-            <button type="button" class="theme-switch" (click)="theme.toggle()"
+            <button type="button" class="theme-switch" (click)="switchTheme($event)"
                     [attr.aria-label]="theme.isDark() ? 'Switch to light mode' : 'Switch to dark mode'">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                     @if (theme.isDark()) {
@@ -20,131 +20,154 @@
             <a class="btn-primary" routerLink="/auth/register">Create account</a>
         </nav>
     </div>
+    <div class="reading" aria-hidden="true"></div>
 </header>
 
 <main>
-    <section class="hero" aria-labelledby="intro-heading">
-        <div class="intro">
-            <h1 id="intro-heading">See what you've learned. <span>Know what's next.</span></h1>
-            <p>Organize your subjects, keep notes and track your progress in one free, open-source study app.</p>
-            <div class="action">
-                <a class="btn-primary" routerLink="/auth/register">
-                    Create account
-                    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
-                </a>
+    <section class="hero" appHeroEffects [class.night]="theme.isDark()" aria-labelledby="intro-heading">
+        <div class="field" aria-hidden="true">
+            <div class="squares"></div>
+            <svg class="mosaic" viewBox="0 0 1440 720" preserveAspectRatio="xMidYMid slice">
+                @for (path of mosaic; track $index) {
+                    <path [attr.d]="path" [attr.opacity]="[.09, .18, .34, .55, .9][$index]"/>
+                }
+            </svg>
+            <div class="light"></div>
+            <div class="surge"><span #wave></span></div>
+        </div>
+        <div class="wrap hero-layout">
+            <div class="intro">
+                <div class="kicker">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <rect y="13" width="10" height="10" rx="2"/>
+                        <rect x="13" y="13" width="10" height="10" rx="2" opacity=".55"/>
+                        <rect x="13" width="10" height="10" rx="2"/>
+                        <rect width="10" height="10" rx="2" opacity=".25"/>
+                    </svg>
+                    Your learning grid
+                </div>
+                <h1 id="intro-heading" aria-label="See what you've learned. Know what's next.">
+                    <span><b>See</b>&ngsp;<b>what</b></span>
+                    <span><b>you've</b>&ngsp;<b>learned.</b></span>
+                    <span><b>Know</b>&ngsp;<b>what's</b>&ngsp;<b>next.</b></span>
+                </h1>
+                <p>Break subjects into topics. Tick them off as you learn and watch your grid fill up.</p>
+                <div class="action">
+                    <a class="btn-primary" routerLink="/auth/register">
+                        Create account
+                        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+                    </a>
+                    <span>Free and open source</span>
+                </div>
+            </div>
+            <div class="preview">
+                <app-learning-demo [todayCount]="today()" (changed)="updateHero($event)" />
+                <div class="note">Sample data · Nothing is saved</div>
             </div>
         </div>
+    </section>
 
-        @let mode = theme.theme();
-        <button class="devices" type="button" aria-label="Enlarge dashboard preview" aria-haspopup="dialog"
-                (click)="preview.showModal()">
-            @if (!phoneOnly()) {
-                <span class="device laptop">
-                    <picture>
-                        <source media="(max-width: 760px)" [srcset]="'landing/hero/web-' + mode + '-820.webp'">
-                        <img width="1640" height="918" fetchpriority="high" alt="Dashboard with progress by subject"
-                             [src]="'landing/hero/web-' + mode + '-1640.webp'">
-                    </picture>
-                    <span class="base"></span>
-                </span>
-                <span class="device tablet">
-                    <picture>
-                        <source media="(max-width: 760px)" [srcset]="'landing/hero/tablet-' + mode + '-400.webp'">
-                        <img width="800" height="954" alt="" [src]="'landing/hero/tablet-' + mode + '-800.webp'">
-                    </picture>
-                </span>
-            }
-            <span class="device handset">
-                <picture>
-                    <source media="(600px <= width <= 760px)" [srcset]="'landing/hero/phone-' + mode + '-300.webp'">
-                    <img width="600" height="1145" [attr.fetchpriority]="phoneOnly() ? 'high' : 'auto'"
-                         [alt]="phoneOnly() ? 'Dashboard with progress by subject' : ''" [src]="'landing/hero/phone-' + mode + '-600.webp'">
-                </picture>
-            </span>
-            <span class="enlarge">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <circle cx="10" cy="10" r="7"/><path d="M15 15l6 6M7 10h6m-3-3v6"/>
-                </svg>
-                Enlarge dashboard
-            </span>
-        </button>
+    <app-study-story (changed)="storyCount.set($event)" />
 
-        <dialog #preview aria-label="Dashboard preview" (click)="$event.target === preview && preview.close()">
-            <div class="preview-controls">
-                <button type="button" aria-label="Close dashboard preview" (click)="preview.close()">
-                    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg>
+    <section class="activity-band band" aria-labelledby="days-heading">
+        <div class="wrap">
+            <div class="chapter-heading" data-reveal>
+                <div class="kicker"><i></i> Try it · Learning activity</div>
+                <h2 id="days-heading">Watch your grid fill up.</h2>
+                <p>Each square is a day. Hover or tap to see how many tasks you completed. Tick a topic above to update today’s count.</p>
+            </div>
+            <div class="explorer panel" appHeroEffects data-reveal>
+                <div class="map">
+                    <div class="map-title">
+                        <strong>Last 10 weeks</strong>
+                        <span>Sample activity</span>
+                    </div>
+                    <div class="weeks" role="group" aria-label="Study days. Use the arrow keys to move between days.">
+                        @for (day of days; track $index; let i = $index) {
+                            @let count = countFor(i);
+                            <button type="button" class="cell" [attr.data-level]="heatLevel(count)"
+                                    [attr.aria-label]="day.label + ', ' + count + (count === 1 ? ' task completed' : ' tasks completed')"
+                                    [attr.aria-pressed]="activeDay() === i" [attr.tabindex]="activeDay() === i ? 0 : -1"
+                                    [style.--delay]="(i - i % 7) * 8 + 'ms'"
+                                    (pointerenter)="activeDay.set(i)" (focus)="activeDay.set(i)"
+                                    (click)="activeDay.set(i)" (keydown)="moveDay($event,i)"></button>
+                        }
+                    </div>
+                    <div class="legend" aria-hidden="true">
+                        Less <i data-level="0"></i><i data-level="1"></i><i data-level="2"></i><i data-level="3"></i><i data-level="4"></i> More
+                    </div>
+                </div>
+                <div class="day-info" aria-live="polite" aria-atomic="true">
+                    @let total = countFor(activeDay());
+                    <div class="map-title"><strong>{{days[activeDay()].label}}</strong></div>
+                    <div class="stat"><b>{{total}}</b>{{total === 1 ? 'task' : 'tasks'}} completed</div>
+                    <button class="return" (click)="activeDay.set(todayIndex)">Back to today <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <app-focus-demo />
+
+    <section class="together band" aria-labelledby="share-heading">
+        <div class="wrap duo">
+            <div data-reveal>
+                <div class="kicker"><i></i> Try it · Study partners</div>
+                <h2 id="share-heading">Same subject.<br>Your own pace.</h2>
+                <p>Share a subject and see each other’s progress. Tick a topic under “You” to update your side of this sample plan.</p>
+            </div>
+            <div class="panel share" data-reveal appHeroEffects>
+                <div class="map-title">
+                    <strong>Data structures</strong>
+                    <button class="return" (click)="personal.set(initialShared)">Reset</button>
+                </div>
+                <div class="bars">
+                    @for (value of progress(); track $index; let i = $index) {
+                        <div class="bar-block">
+                            <div><strong>{{i === 0 ? 'You' : 'Partner'}}</strong><b>{{value}}%</b></div>
+                            <div class="track" role="progressbar" [attr.aria-valuenow]="value"
+                                 [attr.aria-label]="i === 0 ? 'Your progress' : 'Partner progress'">
+                                <i [style.width.%]="value"></i>
+                            </div>
+                        </div>
+                    }
+                </div>
+                <div class="shared-line labels"><span>Topic</span><span>You</span><span>Partner</span></div>
+                @for (topic of sampleTopics; track topic; let j = $index) {
+                    <div class="shared-line">
+                        <strong>{{topic}}</strong>
+                        <button type="button" role="checkbox" [attr.aria-checked]="personal()[j]"
+                                [attr.aria-label]="'You · ' + topic" (click)="toggleShared(j)">
+                            <span aria-hidden="true">{{personal()[j] ? '✓' : ''}}</span>
+                        </button>
+                        <span class="partner" [class.done]="partner[j]" role="img"
+                              [attr.aria-label]="'Partner · ' + topic + (partner[j] ? ' completed' : ' incomplete')">
+                            {{partner[j] ? '✓' : '○'}}
+                        </span>
+                    </div>
+                }
+            </div>
+        </div>
+    </section>
+
+    <section class="screens" aria-labelledby="screens-heading">
+        <div class="chapter-heading" data-reveal>
+            <h2 id="screens-heading">This is the real app.</h2>
+            <p>The dashboard on desktop and phone, with sample data. Tap to zoom.<span class="swipe-hint"> Swipe across the desktop view to see more.</span></p>
+        </div>
+        <div class="shots" data-reveal>
+            @for (device of ['desktop', 'phone']; track device) {
+                <button type="button" class="shot" [class.phone]="device === 'phone'"
+                        [attr.aria-label]="'Zoom ' + device + ' dashboard screenshot'"
+                        [attr.aria-pressed]="zoomed() === device" (click)="toggleZoom(device)"
+                        (keydown.escape)="zoomed.set(null)">
+                    <img [src]="'/landing/dashboard/' + device + '-' + theme.theme() + '.webp'"
+                         [width]="device === 'phone' ? 390 : 768" [height]="device === 'phone' ? 352 : 373"
+                         loading="lazy" decoding="async"
+                         [alt]="device === 'phone' ? 'Phone dashboard with mastery, streak, XP and weekly review'
+                             : 'Desktop dashboard with subject filters and progress for DSA and React'">
                 </button>
-            </div>
-            <picture>
-                <source media="(width < 600px)" [srcset]="'landing/hero/phone-' + mode + '-600.webp'">
-                <source media="(max-width: 950px)" [srcset]="'landing/hero/tablet-' + mode + '-800.webp'">
-                <img loading="lazy" alt="Nextlyr dashboard showing mastery, a study streak and progress in DSA and React"
-                     [src]="'landing/hero/web-' + mode + '-1640.webp'">
-            </picture>
-        </dialog>
-    </section>
-
-
-    @let variant = device() + '-' + mode + '.webp';
-    <section class="organize band">
-        <div class="wrap split">
-            <div data-reveal>
-                <h2>Break subjects into topics.</h2>
-                <p>Add subtopics, notes and files to each topic. Check off each step as you finish it.</p>
-                <app-study-clip class="check" label="topic preview"
-                    [file]="'landing/study/check-' + device() + '-' + mode"
-                    description="Checking off Binary Search in a list of DSA topics." />
-            </div>
-            <div class="subject stage" data-reveal>
-                <img loading="lazy" [src]="'landing/study/subject-' + variant"
-                     alt="Dependency Injection topic with notes, an Add Media button and a completed subtopic">
-            </div>
-        </div>
-    </section>
-
-    <section class="routine band">
-        <div class="wrap split">
-            <div>
-                <div data-reveal>
-                    <h2>Stay consistent.</h2>
-                    <p>See which days you finished tasks. Review your week and choose what to focus on next.</p>
-                </div>
-                <div class="heatmap" data-reveal>
-                    <img loading="lazy" [src]="'landing/study/heatmap-' + variant"
-                         alt="Activity heatmap showing a study streak and tasks completed on a selected day">
-                </div>
-            </div>
-            <div class="weekly" data-reveal>
-                <img loading="lazy" [src]="'landing/study/weekly-' + variant"
-                     alt="Completed this week card listing Arrays, Strings, Hashing and Sorting">
-            </div>
-        </div>
-    </section>
-
-    <section class="focus band">
-        <div class="wrap split">
-            <div data-reveal>
-                <h2>One topic at a time.</h2>
-                <p>Start a Pomodoro timer on any topic. Study for 25 minutes, then take a five-minute break.</p>
-            </div>
-            <app-study-clip class="timer" data-reveal label="Pomodoro preview"
-                [file]="'landing/study/timer-' + device()"
-                description="The Pomodoro timer counting down during a Linux and Terminal Basics session." />
-        </div>
-    </section>
-
-    <section class="together band">
-        <div class="wrap split">
-            <div data-reveal>
-                <h2>Study together.</h2>
-                <p>Share a subject with a study partner. Work through the same topics at your own pace and see each other’s progress.</p>
-            </div>
-            <div class="partner stage" data-reveal>
-                <div class="share">
-                    <img loading="lazy" [src]="'landing/study/share-' + variant"
-                         alt="Study partner dialog showing a partner’s progress in DSA">
-                </div>
-            </div>
+            }
         </div>
     </section>
 
@@ -156,7 +179,7 @@
         <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z"/></svg>Light and dark themes</li>
     </ul>
 
-    <section class="closing">
+    <section class="closing" appHeroEffects>
         <div class="wrap" data-reveal>
             <h2>What will you study next?</h2>
             <p>Start with one subject. Nextlyr is free and open source.</p>
