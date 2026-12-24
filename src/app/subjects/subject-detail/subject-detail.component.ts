@@ -1,5 +1,5 @@
 // src/app/subjects/subject-detail/subject-detail.component.ts
-import { Component, OnInit, OnDestroy, signal, computed, HostListener } from '@angular/core';
+import { afterNextRender, inject, Injector, Component, OnInit, OnDestroy, signal, computed, HostListener } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { SubjectsService } from '../../core/services/subjects.service';
@@ -56,6 +56,7 @@ export class SubjectDetailComponent implements OnInit, OnDestroy {
     subject = signal<Subject | null>(null);
     topics = signal<TopicWithProgress[]>([]);
     loading = signal(true);
+    private readonly injector = inject(Injector);
     expandedTopicId = signal<string | null>(null);
 
     // Search & sort
@@ -173,6 +174,9 @@ export class SubjectDetailComponent implements OnInit, OnDestroy {
 
         if (topicParam && this.topics().some(t => t.id === topicParam)) {
             this.expandedTopicId.set(topicParam);
+            afterNextRender(() => {
+                document.getElementById('topic-' + topicParam)?.scrollIntoView({ block: 'start' });
+            }, { injector: this.injector });
         } else if (searchParam) {
             const matchingTopic = this.topics().find(t => t.title.toLowerCase() === searchParam.toLowerCase());
             if (matchingTopic) {

@@ -255,7 +255,7 @@
 
         } @else {
 
-        <!-- Search, filter and sort (shown once there are a few subjects) -->
+        <!-- Search, filter and sort -->
         @if (showListTools()) {
         <div class="mb-3 sm:mb-4 space-y-2.5">
             <div class="flex flex-col sm:flex-row gap-2">
@@ -266,9 +266,9 @@
                         <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />
                     </svg>
                     <input type="search" [ngModel]="searchQuery()" (ngModelChange)="searchQuery.set($event)"
-                        (keydown.escape)="searchQuery.set('')" placeholder="Search subjects and topics"
-                        aria-label="Search subjects and topics" autocomplete="off"
-                        class="tahoma w-full h-11 rounded-xl pl-10 pr-10 text-sm outline-none"
+                        (keydown.escape)="searchQuery.set('')" placeholder="Search titles, notes and files"
+                        aria-label="Search titles, notes and files" autocomplete="off"
+                        class="[&::-webkit-search-cancel-button]:hidden tahoma w-full h-11 rounded-xl pl-10 pr-10 text-sm outline-none"
                         style="background:var(--surface-0);border:1px solid var(--border);color:var(--text-1)" />
                     @if (searchQuery()) {
                     <button type="button" (click)="searchQuery.set('')" aria-label="Clear search"
@@ -302,20 +302,24 @@
                 }
             </div>
 
+            <div role="status" class="text-xs tahoma empty:hidden" style="color:var(--text-2)">
+                @if (content.pending()) { Searching notes and files… }
+                @else if (content.message()) { {{ content.message() }} }
+            </div>
             @if (viewChanged()) {
             <div class="flex items-center justify-between text-xs tahoma" style="color:var(--text-3)" aria-live="polite">
                 <span>Showing {{ visibleSubjects().length }} of {{ subjects().length }}</span>
                 <button type="button" (click)="clearView()" class="font-bold hover:underline min-h-[32px] touch-manipulation"
                     style="color:var(--accent)">Clear</button>
             </div>
-            @if (!canReorder() && visibleSubjects().length > 1) {
+            @if (!searchQuery().trim() && !canReorder() && visibleSubjects().length > 1) {
             <p class="text-[11px] tahoma" style="color:var(--text-4)">Dragging to reorder is off while you search, filter or sort. Press Clear to reorder.</p>
             }
             }
         </div>
         }
 
-        @if (visibleSubjects().length === 0 && subjects().length > 0) {
+        @if (visibleSubjects().length === 0 && subjects().length > 0 && !content.pending()) {
         <!-- Nothing matches -->
         <div class="text-center py-10 rounded-2xl" style="background:var(--surface-0);border:1px dashed var(--border)">
             <p class="font-bold text-sm tahoma mb-1" style="color:var(--text-1)">No subjects match</p>
@@ -406,10 +410,8 @@
                                 </span>
                                 }
                             </div>
-                            @if (topicMatches(sub).length) {
-                            <p class="text-[11px] tahoma truncate mt-0.5" style="color:var(--text-3)">
-                                Topic: {{ topicMatches(sub).join(' · ') }}
-                            </p>
+                            @if (matches().get(sub.id)?.subjectTitle) {
+                            <span class="text-xs font-bold" style="color:var(--accent)">Subject title</span>
                             }
                             <div class="flex items-center gap-2 mt-1">
                                 <div class="w-full rounded-full h-1.5" style="background:var(--surface-2)">
@@ -468,6 +470,24 @@
                         </button>
                     </div>
                 </div>
+                @for (hit of matches().get(sub.id)?.topics; track hit.id) {
+                <a [routerLink]="['/subjects', sub.id]" [queryParams]="{ topic: hit.id }"
+                   class="block mt-1.5 rounded-xl px-4 py-3 sm:ml-6 tahoma hover:shadow-md focus-visible:outline-2"
+                   [style.border-left-color]="sub.color"
+                   style="background:var(--surface-0);border:1px solid var(--border);border-left-width:3px;overflow-wrap:anywhere">
+                    <div class="flex items-center justify-between gap-3 text-sm font-bold" style="color:var(--text-1)">
+                        <span>{{ hit.title }}</span>
+                        @if (hit.titleMatch) { <span class="ml-auto text-xs shrink-0" style="color:var(--accent)">Topic title</span> }
+                        <span aria-hidden="true" style="color:var(--accent)">→</span>
+                    </div>
+                    @for (part of hit.details; track $index) {
+                    <div class="flex gap-2 mt-1.5 text-sm leading-5" style="color:var(--text-2)">
+                        <span class="text-xs font-bold leading-5 shrink-0" style="color:var(--accent)">{{ part.label }}</span>
+                        <span>{{ part.before }}<mark class="rounded px-0.5 bg-amber-200 text-slate-900">{{ part.match }}</mark>{{ part.after }}</span>
+                    </div>
+                    }
+                </a>
+                }
             </div>
             }
             }

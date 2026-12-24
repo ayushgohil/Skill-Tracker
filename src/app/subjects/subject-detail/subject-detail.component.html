@@ -171,7 +171,7 @@
         <!-- Topics Overview -->
         <div cdkDropList (cdkDropListDropped)="onTopicDrop($event)" [cdkDropListDisabled]="sortOption() !== 'default' || isSearching()" class="space-y-3 relative z-10">
             @for (topic of filteredTopics(); track topic.id) {
-            <div cdkDrag [cdkDragData]="topic" class="relative group/topic" [style.z-index]="9999 - $index">
+            <div cdkDrag [cdkDragData]="topic" [id]="'topic-' + topic.id" class="relative group/topic scroll-mt-24" [style.z-index]="9999 - $index">
                 <div *cdkDragPlaceholder class="cdk-drag-placeholder my-2 min-h-[52px]"></div>
                 <div class="flex items-center gap-1.5">
                     @if (sortOption() === 'default' && !isSearching()) {
