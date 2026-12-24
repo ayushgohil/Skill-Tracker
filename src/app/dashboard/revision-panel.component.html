@@ -1,0 +1,48 @@
+@if (due().length || failed()) {
+<section class="mb-5 sm:mb-6 rounded-2xl p-4 sm:p-5" aria-labelledby="revise-title"
+    style="background:var(--surface-0);border:1px solid var(--border)">
+    <div class="flex items-center gap-2">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent)" aria-hidden="true">
+            <path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2"/>
+        </svg>
+        <h2 id="revise-title" class="text-lg font-bold">Revise today</h2>
+        <span class="text-sm font-bold" style="color:var(--accent)">{{ due().length }}</span>
+        @if (due().length > 5) {
+            <button class="ml-auto text-sm font-bold min-h-11" type="button" style="color:var(--accent)"
+                [attr.aria-expanded]="expanded()" (click)="expanded.set(!expanded())">
+                {{ expanded() ? 'Show less' : 'Show all' }}
+            </button>
+        }
+    </div>
+    @if (!network.online()) {
+        <p class="text-sm py-2" role="status">You’re offline. Reconnect to mark topics as revised.</p>
+    } @else if (failed()) {
+        <p class="text-sm py-2" role="status">Couldn’t load revisions.
+            <button class="font-bold underline" type="button" (click)="refresh()">Retry</button>
+        </p>
+    }
+    @for (item of visible(); track item.topic.id) {
+        <div class="flex items-center gap-3 py-3 last:pb-0" style="border-top:1px solid var(--border)">
+            <a [routerLink]="['/subjects', item.subject.id]" [queryParams]="{ topic: item.topic.id }"
+                class="flex items-center gap-3 flex-1 min-w-0">
+                <span class="w-1 h-10 shrink-0 rounded-full" [style.background]="item.subject.color"></span>
+                <div class="min-w-0">
+                    <h3 class="text-sm sm:text-base font-bold break-words hover:underline">{{ item.topic.title }}</h3>
+                    <p class="flex flex-wrap items-center gap-x-2 text-xs mt-1 leading-5 break-words" style="color:var(--text-2)">
+                        <span class="min-w-0 w-full sm:w-auto">{{ item.subject.name }}</span>
+                        <span class="whitespace-nowrap">Revision {{ item.row.reviewed.length + 1 }} of 3</span>
+                        @if (item.overdue) {
+                            <strong class="whitespace-nowrap" style="color:var(--accent)">Overdue</strong>
+                        }
+                    </p>
+                </div>
+            </a>
+            <button type="button" class="btn-primary min-h-11 shrink-0" [attr.aria-label]="'Revised ' + item.topic.title"
+                [disabled]="!network.online() || busy().has(item.topic.id)" (click)="revise(item.row)">
+                {{ busy().has(item.topic.id) ? 'Saving…' : 'Revised' }}
+            </button>
+        </div>
+    }
+</section>
+}

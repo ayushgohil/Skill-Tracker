@@ -40,7 +40,12 @@ export class SubtopicsService {
         const write = previous.then(async () => {
             if (this.auth.currentUser()?.id !== userId) throw new Error('Account changed.');
             this.cacheService.incrementDbCall('change_subtopic');
-            const { data, error } = await supabase.rpc('change_subtopic', { p_topic_id: topicId, ...params });
+            const args = { p_topic_id: topicId, ...params };
+            const result = await supabase.rpc('revision_progress', {
+                ...args, p_zone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+            });
+            const { data, error } = result.error?.code === 'PGRST202'
+                ? await supabase.rpc('change_subtopic', args) : result;
             if (error) throw error;
             this.cacheService.clearSubjects();
             this.cacheService.clear(`subtopics_for_topic_${topicId}`);

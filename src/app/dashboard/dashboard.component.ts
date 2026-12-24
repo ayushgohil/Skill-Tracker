@@ -1,3 +1,4 @@
+import { RevisionPanelComponent } from './revision-panel.component';
 import { ContentSearch, highlight } from './content-search';
 import { focusCandidates } from '../core/utils/topic-index';
 import { activityStreaks } from '../core/utils/activity';
@@ -31,7 +32,7 @@ const VIEW_STORAGE_KEY = 'skilltracker.dashboard.view.v1';
 @Component({
     selector: 'app-dashboard',
     standalone: true,
-    imports: [ToastComponent, BottomNavComponent, FormsModule, RouterLink, DragDropModule],
+    imports: [RevisionPanelComponent, ToastComponent, BottomNavComponent, FormsModule, RouterLink, DragDropModule],
     templateUrl: './dashboard.component.html',
     animations: [staggerList, fadeSlideInOut]
 })

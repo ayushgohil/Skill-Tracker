@@ -6,6 +6,7 @@ import { GoogleDriveService } from './google-drive.service';
 import { CacheService } from './cache.service';
 import { ActivityService } from './activity.service';
 import {
+    Revision,
     BackupData,
     BackupMetadata,
     DriveBackupFile,
@@ -76,6 +77,7 @@ export class BackupService {
             topics,
             subtopics,
             user_progress,
+            topic_revisions,
             weekly_goals,
             weekly_reviews,
             activity_logs,
@@ -86,6 +88,7 @@ export class BackupService {
             all<Topic>('topics', { column: 'created_at' }, { column: 'id' }),
             all<Subtopic>('subtopics', { column: 'order' }, { column: 'id' }),
             all<UserProgress>('user_progress', { column: 'topic_id' }),
+            all<Revision>('active_revisions', { column: 'topic_id' }),
             all<WeeklyGoal>('weekly_goals', { column: 'id' }),
             all<WeeklyReview>('weekly_reviews', { column: 'id' }),
             all<ActivityLogItem>('activity_logs', { column: 'date' }),
@@ -94,7 +97,7 @@ export class BackupService {
         if (profileRes.error) throw profileRes.error;
 
         const metadata: BackupMetadata = {
-            version: 1,
+            version: 2,
             appName: 'NextLyr SkillTracker',
             exportedAt: new Date().toISOString(),
             userId: user.id,
@@ -104,6 +107,7 @@ export class BackupService {
                 totalTopics: topics.length,
                 totalSubtopics: subtopics.length,
                 totalProgressRecords: user_progress.length,
+                totalRevisions: topic_revisions.length,
                 totalWeeklyGoals: weekly_goals.length,
                 totalWeeklyReviews: weekly_reviews.length,
                 totalActivityLogs: activity_logs.length,
@@ -118,6 +122,7 @@ export class BackupService {
             topics,
             subtopics,
             user_progress,
+            topic_revisions,
             weekly_goals,
             weekly_reviews,
             activity_logs,
@@ -197,6 +202,7 @@ export class BackupService {
             topics: backup.topics,
             subtopics: backup.subtopics,
             user_progress: backup.user_progress,
+            topic_revisions: backup.topic_revisions,
             weekly_goals: backup.weekly_goals,
             weekly_reviews: backup.weekly_reviews,
             activity_logs: backup.activity_logs,
@@ -215,7 +221,9 @@ export class BackupService {
             throw new Error('Backup data is empty or invalid.');
         }
         // Restore replaces every table. Missing data must never mean "delete all rows".
-        const counts = {
+        const counts: Record<string, string> = {
+            ...(data.metadata?.version >= 2 || data.topic_revisions !== undefined
+                ? { topic_revisions: 'totalRevisions' } : {}),
             subjects: 'totalSubjects',
             topics: 'totalTopics',
             subtopics: 'totalSubtopics',
@@ -240,10 +248,10 @@ export class BackupService {
     /**
      * Fully restore and revert user data from BackupData.
      *
-     * The work happens in ONE database function (restore_user_data), which runs as a
+     * The work happens in ONE database function (restore_revision_backup), which runs as a
      * single transaction: it either replaces everything or changes nothing. If anything
      * goes wrong, your existing data is left exactly as it was.
-     * (Needs supabase_migration_restore_function.sql to have been run.)
+     * (Needs supabase_migration_revision.sql to have been run.)
      */
     async restoreData(
         backupData: BackupData,
@@ -286,6 +294,7 @@ export class BackupService {
             topics: backupData.topics ?? [],
             subtopics: backupData.subtopics ?? [],
             user_progress: backupData.user_progress ?? [],
+            topic_revisions: backupData.topic_revisions ?? [],
             weekly_goals: backupData.weekly_goals ?? [],
             weekly_reviews: backupData.weekly_reviews ?? [],
             activity_logs: activityLogs,
@@ -294,11 +303,11 @@ export class BackupService {
 
         // ── One all-or-nothing database call ─────────────────────
         updateStep(0, 'Restoring your data');
-        const { data, error } = await supabase.rpc('restore_user_data', { p_backup: payload });
+        const { data, error } = await supabase.rpc('restore_revision_backup', { p_backup: payload });
 
         if (error) {
             if (error.code === 'PGRST202') {
-                throw new Error('Restore needs a database update first (run supabase_migration_restore_function.sql). Your data was not changed.');
+                throw new Error('Restore needs a database update first (run supabase_migration_revision.sql). Your data was not changed.');
             }
             const reason = (error.message || 'Unknown error').replace(/\.+$/, '');
             throw new Error(`Restore failed: ${reason}. Your existing data was not changed.`);

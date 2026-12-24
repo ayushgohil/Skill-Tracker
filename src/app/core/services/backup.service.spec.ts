@@ -113,7 +113,7 @@ describe('BackupService.exportAllUserData: every row, not just the first 1000', 
 
     afterEach(() => vi.restoreAllMocks());
 
-    it.each(['activity_logs', 'topic_media'])('stops when %s cannot be read', async table => {
+    it.each(['activity_logs', 'topic_media', 'active_revisions'])('stops when %s cannot be read', async table => {
         fakeDb.failedTable = table;
         await expect(service.exportAllUserData()).rejects.toThrow(table);
     });
@@ -133,6 +133,19 @@ describe('BackupService.exportAllUserData: every row, not just the first 1000', 
         const backup = await service.exportAllUserData();
         backup.activity_logs.pop();
         await expect(service.restoreData(backup)).rejects.toThrow(/activity_logs/);
+    });
+
+    it('paginates schedules, rejects truncated schedules and accepts old backups', async () => {
+        fakeDb.tables['active_revisions'] = rows(1003);
+        const backup = await service.exportAllUserData();
+        expect(backup.topic_revisions).toHaveLength(1003);
+        backup.topic_revisions!.pop();
+        expect(() => service.validateBackupData(backup)).toThrow(/topic_revisions/);
+        delete backup.topic_revisions;
+        expect(() => service.validateBackupData(backup)).toThrow(/topic_revisions/);
+        backup.metadata.version = 1;
+        delete backup.metadata.summary.totalRevisions;
+        expect(service.validateBackupData(backup)).toBe(true);
     });
 
     it('exports all rows of big tables', async () => {

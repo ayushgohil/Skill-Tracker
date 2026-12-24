@@ -14,6 +14,8 @@ describe('TopicsService progress writes', () => {
             }
             return { error: null };
         });
+        // Simulate a rollback: the original upsert still handles checkboxes.
+        vi.spyOn(supabase, 'rpc').mockResolvedValue({ error: { code: 'PGRST202' } } as any);
         vi.spyOn(supabase, 'from').mockReturnValue({ upsert } as any);
         const service = new TopicsService(
             { syncActivity: vi.fn() } as any,
@@ -64,5 +66,28 @@ describe('TopicsService list insert', () => {
         rpc.mockResolvedValue({ data: null, error: new Error('offline') } as any);
         await expect(service.pasteTopics('s', ['One'], 'medium')).rejects.toThrow('offline');
         expect(cache.clearSubjects).not.toHaveBeenCalled();
+    });
+});
+
+describe('Revision enrollment', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it('sends a timezone on tick and untick and does not repeat a rejected write', async () => {
+        const rpc = vi.spyOn(supabase, 'rpc')
+            .mockResolvedValueOnce({ data: null, error: null } as any)
+            .mockResolvedValueOnce({ error: new Error('Rejected') } as any);
+        const from = vi.spyOn(supabase, 'from');
+        const service = new TopicsService(
+            { syncActivity: vi.fn() } as any,
+            { incrementDbCall: vi.fn(), clearSubjects: vi.fn() } as any,
+            { currentUser: () => ({ id: 'user' }) } as any
+        );
+        await service.upsertProgress('one', { completed: true });
+        await expect(service.upsertProgress('one', { completed: false })).rejects.toThrow('Rejected');
+        expect(rpc).toHaveBeenCalledWith('revision_progress', {
+            p_topic_id: 'one', p_completed: true, p_zone: expect.any(String)
+        });
+        expect(rpc).toHaveBeenCalledTimes(2);
+        expect(from).not.toHaveBeenCalled();
     });
 });

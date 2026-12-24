@@ -151,6 +151,17 @@ export interface TopicMediaItem {
     created_at?: string;
 }
 
+export interface Revision {
+    topic_id: string;
+    user_id: string;
+    zone: string;
+    started_on: string;
+    completed_at: string;
+    reviewed: string[];
+    due_on: string | null;
+    version: string;
+}
+
 export interface BackupMetadata {
     version: number;
     appName: string;
@@ -162,6 +173,7 @@ export interface BackupMetadata {
         totalTopics: number;
         totalSubtopics: number;
         totalProgressRecords: number;
+        totalRevisions?: number;
         totalWeeklyGoals: number;
         totalWeeklyReviews: number;
         totalActivityLogs: number;
@@ -178,6 +190,7 @@ export interface BackupData {
     user_progress: UserProgress[];
     weekly_goals: WeeklyGoal[];
     weekly_reviews: WeeklyReview[];
+    topic_revisions?: Revision[];
     activity_logs: ActivityLogItem[];
     topic_media: TopicMediaItem[];
 }
