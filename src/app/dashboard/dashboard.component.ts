@@ -66,6 +66,7 @@ export class DashboardComponent implements OnInit {
     // ── State ──────────────────────────────────────────
     subjects = signal<SubjectWithTopics[]>([]);
     loading = signal(true);
+    loadFailed = signal(false);
 
     // Weekly review
     reviewDue = signal(false);
@@ -204,6 +205,7 @@ export class DashboardComponent implements OnInit {
     }
 
     async load() {
+        this.loadFailed.set(false);
         const cached = this.cacheService.get('subjects_with_topics');
         if (cached) {
             this.subjects.set(this.withoutPendingDeletes(cached));
@@ -215,6 +217,7 @@ export class DashboardComponent implements OnInit {
         try {
             this.subjects.set(this.withoutPendingDeletes(await this.topicsService.getSubjectsWithTopics()));
         } catch {
+            this.loadFailed.set(true);
             this.toast.error('Failed to load subjects.');
         } finally {
             this.loading.set(false);
@@ -265,6 +268,11 @@ export class DashboardComponent implements OnInit {
         } else {
             this.router.navigate(['/subjects', id]);
         }
+    }
+
+    openSubjectFromSpace(event: KeyboardEvent, id: string) {
+        event.preventDefault();
+        this.openSubject(id);
     }
 
     goToWeeklyReview() {
