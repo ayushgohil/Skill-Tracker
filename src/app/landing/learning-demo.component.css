@@ -116,7 +116,9 @@ h2 { font: 720 clamp(25px,2.3vw,33px)/1.1 'Bricolage Grotesque', var(--font-head
 .calendar [data-level="2"] { background: color-mix(in srgb, var(--tile),var(--blue) 58%); }
 .calendar [data-level="3"] { background: var(--blue); }
 .calendar [data-level="4"] { background: #05b9a1; }
-.today { outline: 1.5px solid var(--blue); outline-offset: 2px; transition: background .28s; z-index: 1; }
+.calendar .today[data-level="3"] { background: color-mix(in srgb, var(--tile), var(--blue) 80%); }
+.calendar .today[data-level="4"] { background: color-mix(in srgb, var(--check), #001341 24%); }
+.today { outline: 1.5px solid var(--blue); outline-offset: 2px; transition: background .12s; z-index: 1; }
 @media (max-width: 1080px) {
     .calendar { gap: 3px; }
     .body { padding: 18px 20px 22px; }

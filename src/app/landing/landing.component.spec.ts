@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
+import { gridEase, gridStrength } from './hero-grid';
 import { heatLevel } from './sample-grid';
 import { LandingComponent } from './landing.component';
 import { TopicCollectionComponent } from './topic-collection.component';
@@ -65,6 +66,61 @@ describe('LandingComponent', () => {
         expect(page.querySelectorAll('.hero [role="checkbox"]').length).toBe(4);
     });
 
+    it('uses quadratic falloff and equal easing over the same time at 60 and 120Hz', () => {
+        expect([0, 65, 130, 200].map(gridStrength)).toEqual([1, .25, 0, 0]);
+        expect(gridEase(1000 / 60)).toBeCloseTo(.16);
+        expect(1 - (1 - gridEase(1000 / 120)) ** 2).toBeCloseTo(.16);
+    });
+
+    it('keeps one mask per headline line and an accessible static heading', () => {
+        const heading = render().querySelector('h1')!;
+        const lines = Array.from(heading.querySelectorAll('span > b'), line => line.textContent);
+        expect(lines).toHaveLength(3);
+        expect(lines.join(' ')).toBe(heading.getAttribute('aria-label'));
+    });
+
+    it('waits for arrival and ignores stale rewards after unticking or resetting', () => {
+        const fixture = TestBed.createComponent(LandingComponent);
+        fixture.detectChanges();
+        const page: HTMLElement = fixture.nativeElement;
+        const topic = page.querySelectorAll<HTMLButtonElement>('.topic')[1];
+        const cell = page.querySelector<HTMLElement>('.today')!;
+        const animations: Animation[] = [];
+        const previous = HTMLElement.prototype.animate;
+        HTMLElement.prototype.animate = () => {
+            const animation = { cancel: vi.fn() } as unknown as Animation;
+            animations.push(animation);
+            return animation;
+        };
+        try {
+            topic.click();
+            fixture.detectChanges();
+            expect(cell.dataset['level']).toBe('1');
+            const flight = animations[0];
+            flight.onfinish!.call(flight, { type: 'finish' } as AnimationPlaybackEvent);
+            fixture.detectChanges();
+            expect(cell.dataset['level']).toBe('2');
+            topic.click();
+            const next = animations.length;
+            topic.click();
+            const stale = animations[next];
+            const finish = stale.onfinish!;
+            topic.click();
+            expect(stale.cancel).toHaveBeenCalled();
+            topic.click();
+            finish.call(stale, { type: 'finish' } as AnimationPlaybackEvent);
+            fixture.detectChanges();
+            expect(cell.dataset['level']).toBe('1');
+            page.querySelector<HTMLButtonElement>('.reset')!.click();
+            fixture.detectChanges();
+            expect(page.querySelector('.prize')).toBeNull();
+            expect(cell.dataset['level']).toBe('1');
+            expect(fixture.componentInstance.today()).toBe(1);
+        } finally {
+            HTMLElement.prototype.animate = previous;
+        }
+    });
+
     it('updates completion, activity and XP together, and resets the sample', () => {
         const fixture = TestBed.createComponent(LandingComponent);
         fixture.detectChanges();
@@ -73,7 +129,7 @@ describe('LandingComponent', () => {
         const check = (done: number) => {
             fixture.detectChanges();
             expect(root.querySelector('.progress-dial')?.textContent?.trim()).toBe(done * 25 + '%');
-            expect(root.querySelector('.today')?.getAttribute('data-level')).toBe(String(heatLevel(done)));
+            expect(root.querySelector('.today')?.getAttribute('data-level')).toBe(String(done));
             expect(root.querySelector('[role="status"]')?.textContent).toContain(done * 100 + ' XP');
         };
         check(1);

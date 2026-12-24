@@ -52,7 +52,7 @@
                 @for (row of days; track $index; let r = $index) {
                     @for (level of row; track $index; let c = $index) {
                         @if (r === 0 && c === row.length - 1) {
-                            <span #today class="today" [attr.data-level]="heatLevel(todayCount())"></span>
+                            <span #today class="today" [attr.data-level]="cellCount()"></span>
                         } @else {
                             <span class="day" [attr.data-level]="level"
                                   [attr.data-distance]="row.length - c + r - 1"></span>

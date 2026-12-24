@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, output, signal, viewChild } from '@angular/core';
 
-import { initialTopics, heatLevel, history, sampleTopics } from './sample-grid';
+import { initialTopics, history, sampleTopics } from './sample-grid';
 
 @Component({
     selector: 'app-learning-demo',
@@ -11,8 +11,6 @@ import { initialTopics, heatLevel, history, sampleTopics } from './sample-grid';
 export class LearningDemoComponent {
     readonly topics = sampleTopics;
     readonly changed = output<boolean[]>();
-    readonly todayCount = input.required<number>();
-    readonly heatLevel = heatLevel;
     readonly checked = signal(initialTopics);
     readonly count = computed(() => this.checked().filter(Boolean).length);
     readonly progress = computed(() => Math.round(this.count() / this.topics.length * 100));
@@ -21,7 +19,17 @@ export class LearningDemoComponent {
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly today = viewChild.required<ElementRef<HTMLElement>>('today');
 
+    private readonly inFlight = signal(false);
+    readonly cellCount = computed(() => this.count() - Number(this.inFlight()));
+    private readonly rewards = new Map<Animation, HTMLElement>();
+    private pop?: Animation;
+
+    constructor() {
+        inject(DestroyRef).onDestroy(() => this.clearRewards());
+    }
+
     toggle(index: number) {
+        this.clearRewards();
         this.checked.update(items => items.map((done, i) => i === index ? !done : done));
         this.changed.emit(this.checked());
         if (this.checked()[index]) this.reward(index);
@@ -30,7 +38,18 @@ export class LearningDemoComponent {
     reset() {
         this.checked.set(initialTopics);
         this.changed.emit(this.checked());
-        this.host.nativeElement.querySelectorAll('.prize').forEach(node => node.remove());
+        this.clearRewards();
+    }
+
+    private clearRewards() {
+        this.pop?.cancel();
+        for (const [motion, element] of this.rewards) {
+            motion.onfinish = motion.oncancel = null;
+            motion.cancel();
+            element.remove();
+        }
+        this.rewards.clear();
+        this.inFlight.set(false);
     }
 
     private reward(index: number) {
@@ -61,14 +80,28 @@ export class LearningDemoComponent {
                 ${text ? 'padding:5px 10px;border-radius:9px;font-size:15px;font-weight:800' :
                     'width:19px;height:19px;border-radius:5px;margin:-9.5px;outline:2px solid white'}`;
             card.append(el);
-            const motion = el.animate(frames, { duration, easing: 'cubic-bezier(.28,.56,.36,1)' });
-            motion.onfinish = motion.oncancel = () => el.remove();
+            const motion = el.animate(frames, { duration, easing: 'cubic-bezier(.36,.05,.45,1)' });
+            this.rewards.set(motion, el);
+            motion.onfinish = motion.oncancel = event => {
+                if (!this.rewards.delete(motion)) return;
+                el.remove();
+                if (text) return;
+                this.inFlight.set(false);
+                if (event.type === 'finish') {
+                    this.pop = tile.animate([
+                        { transform: 'scale(1)' },
+                        { transform: 'scale(1.5)', boxShadow: '0 0 0 4px var(--halo)', offset: .38 },
+                        { transform: 'scale(1)' }
+                    ], { duration: 340, easing: 'ease-out' });
+                }
+            };
         };
         const dx = end.x - start.x, dy = end.y - start.y;
+        this.inFlight.set(true);
         prize('', [
             { transform: 'translate(0,0)' },
-            { transform: `translate(${dx*.43}px, -43px) scale(1.4) rotate(90deg)`, offset: .47 },
-            { transform: `translate(${dx}px,${dy}px) scale(.8) rotate(180deg)` }
+            { transform: `translate(${dx*.43}px, ${dy*.15-36}px) scale(1.15) rotate(90deg)`, offset: .47 },
+            { transform: `translate(${dx}px,${dy}px) scale(${tile.offsetWidth / 19}) rotate(180deg)` }
         ], 700);
         prize('+100 XP', [
             { transform: 'translate(30px,-12px) scale(.7)', opacity: 0 },
@@ -76,11 +109,5 @@ export class LearningDemoComponent {
             { transform: 'translate(30px,-70px)', opacity: 1, offset: .78 },
             { transform: 'translate(30px,-92px)', opacity: 0 }
         ], 1150);
-        tile.animate([
-            { transform: 'scale(1)' },
-            { transform: 'scale(2.15)', background: '#03cba9',
-                boxShadow: '0 0 0 6px var(--halo), 0 0 20px #00cfde', offset: .38 },
-            { transform: 'scale(1)' }
-        ], { duration: 720, delay: 610, easing: 'ease-out' });
     }
 }

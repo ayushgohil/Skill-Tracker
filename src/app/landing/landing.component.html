@@ -26,13 +26,7 @@
 <main>
     <section class="hero" appHeroEffects [class.night]="theme.isDark()" aria-labelledby="intro-heading">
         <div class="field" aria-hidden="true">
-            <div class="squares"></div>
-            <svg class="mosaic" viewBox="0 0 1440 720" preserveAspectRatio="xMidYMid slice">
-                @for (path of mosaic; track $index) {
-                    <path [attr.d]="path" [attr.opacity]="[.09, .18, .34, .55, .9][$index]"/>
-                }
-            </svg>
-            <div class="light"></div>
+            <canvas class="mosaic"></canvas>
             <div class="surge"><span #wave></span></div>
         </div>
         <div class="wrap hero-layout">
@@ -48,8 +42,8 @@
                 </div>
                 <h1 id="intro-heading" aria-label="Everything you study, in one place.">
                     <span><b>Everything</b></span>
-                    <span><b>you</b>&ngsp;<b>study,</b></span>
-                    <span><b>in</b>&ngsp;<b>one</b>&ngsp;<b>place.</b></span>
+                    <span><b>you study,</b></span>
+                    <span><b>in one place.</b></span>
                 </h1>
                 <p>Keep notes, links and files with each topic so you can pick up where you left off.</p>
                 <div class="action">
@@ -61,7 +55,7 @@
                 </div>
             </div>
             <div class="preview">
-                <app-learning-demo [todayCount]="today()" (changed)="updateHero($event)" />
+                <app-learning-demo (changed)="updateHero($event)" />
                 <div class="note">Sample data · Nothing is saved</div>
             </div>
         </div>

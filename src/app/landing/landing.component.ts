@@ -6,7 +6,7 @@ import {
 import { Meta, Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 import { ThemeService } from '../core/services/theme.service';
-import { HeroEffectsDirective, makeMosaic, wipeTheme } from './hero-effects';
+import { HeroEffectsDirective, wipeTheme } from './hero-effects';
 import { LearningDemoComponent } from './learning-demo.component';
 import { TopicCollectionComponent } from './topic-collection.component';
 import { FocusDemoComponent } from './focus-demo.component';
@@ -41,11 +41,14 @@ export class LandingComponent {
 
     private readonly wave = viewChild.required<ElementRef<HTMLElement>>('wave');
 
+    private surge?: Animation;
+
     updateHero(checked: boolean[]) {
+        this.surge?.cancel();
         this.completed.set(checked);
         this.stars.update(current => current.filter(topic => this.candidates().includes(topic)));
         if (this.today() === sampleTopics.length && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            this.wave().nativeElement.animate?.([{ transform: 'translateX(100%)' }, { transform: 'translateX(-100%)' }],
+            this.surge = this.wave().nativeElement.animate?.([{ transform: 'translateX(100%)' }, { transform: 'translateX(-100%)' }],
                 { duration: 1460, delay: 700, easing: 'ease-in-out' });
         }
     }
@@ -95,8 +98,6 @@ export class LandingComponent {
     percent(row: boolean[]) {
         return Math.round(row.filter(Boolean).length / row.length * 100);
     }
-
-    readonly mosaic = makeMosaic();
 
     switchTheme(event: MouseEvent) {
         wipeTheme(event.currentTarget as HTMLElement, () => this.theme.toggle());
