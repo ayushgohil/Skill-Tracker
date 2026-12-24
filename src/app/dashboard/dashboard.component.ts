@@ -1,6 +1,7 @@
+import { ContentSearch, highlight } from './content-search';
 import { focusCandidates } from '../core/utils/topic-index';
 import { activityStreaks } from '../core/utils/activity';
-import { Component, OnInit, signal, computed, HostListener, ElementRef } from '@angular/core';
+import { Component, OnInit, effect, signal, computed, HostListener, ElementRef } from '@angular/core';
 import Swal from 'sweetalert2';
 import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -23,13 +24,10 @@ import { CacheService } from '../core/services/cache.service';
 import { CdkDragDrop, DragDropModule, moveItemInArray } from '@angular/cdk/drag-drop';
 import {
     SubjectView, StatusFilter, SortOption, STATUS_FILTERS, SORT_OPTIONS, DEFAULT_VIEW,
-    applySubjectView, isViewChanged, matchingTopicTitles, isStatusFilter, isSortOption
+    applySubjectView, isViewChanged, normalize, isStatusFilter, isSortOption
 } from './subject-view';
 
 const VIEW_STORAGE_KEY = 'skilltracker.dashboard.view.v1';
-/** The search and filter tools only appear once there are enough subjects to need them. */
-const SHOW_TOOLS_FROM = 4;
-
 @Component({
     selector: 'app-dashboard',
     standalone: true,
@@ -107,11 +105,33 @@ export class DashboardComponent implements OnInit {
         sort: this.sortBy()
     }));
 
-    visibleSubjects = computed(() => applySubjectView(this.subjects(), this.view()));
+    readonly content = new ContentSearch();
+    visibleSubjects = computed(() => applySubjectView(this.subjects(), this.view(), this.content.results()));
+    readonly matches = computed(() => {
+        const words = normalize(this.searchQuery()).split(/\s+/).filter(Boolean);
+        const hits = this.content.results();
+        const groups = new Map<string, { subjectTitle: boolean; topics: {
+            id: string; title: string; titleMatch: boolean; details: ReturnType<typeof highlight>[]
+        }[] }>();
+        if (!words.length) return groups;
+        for (const subject of this.visibleSubjects()) {
+            const name = normalize(subject.name);
+            const subjectTitle = words.every(w => name.includes(w));
+            const topics = subject.topics.flatMap(topic => {
+                const title = normalize(topic.title);
+                const titleMatch = words.every(w => title.includes(w)) ||
+                    (!subjectTitle && words.some(w => !name.includes(w) && title.includes(w)));
+                const details = (hits.get(topic.id) ?? []).map(highlight);
+                return titleMatch || details.length ? [{ id: topic.id, title: topic.title, titleMatch, details }] : [];
+            });
+            groups.set(subject.id, { subjectTitle, topics });
+        }
+        return groups;
+    });
     viewChanged = computed(() => isViewChanged(this.view()));
     /** Dragging only makes sense when you see your own full list. */
     canReorder = computed(() => !this.viewChanged());
-    showListTools = computed(() => this.subjects().length >= SHOW_TOOLS_FROM || this.viewChanged());
+    showListTools = computed(() => this.subjects().length > 0 || this.viewChanged());
     hasSharedSubjects = computed(() => this.subjects().some(s => s.is_shared));
 
     // ── Computed ───────────────────────────────────────
@@ -143,7 +163,13 @@ export class DashboardComponent implements OnInit {
         private cacheService: CacheService,
         private pendingDelete: PendingDeleteService,
         private network: NetworkStatusService
-    ) { }
+    ) {
+        effect(onCleanup => {
+            const query = this.auth.currentUser() ? this.searchQuery().trim() : '';
+            const cancel = this.content.schedule(query, this.network.online());
+            if (cancel) onCleanup(cancel);
+        });
+    }
 
     ngOnInit() {
         this.restoreView();
@@ -188,11 +214,6 @@ export class DashboardComponent implements OnInit {
         this.statusFilter.set(DEFAULT_VIEW.status);
         this.sortBy.set(DEFAULT_VIEW.sort);
         this.rememberView();
-    }
-
-    /** Topic titles (up to two) that matched the search, shown under the subject name. */
-    topicMatches(subject: SubjectWithTopics): string[] {
-        return matchingTopicTitles(subject, this.searchQuery()).slice(0, 2);
     }
 
     private async loadProfile() {

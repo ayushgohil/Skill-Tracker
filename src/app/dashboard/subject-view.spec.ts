@@ -119,3 +119,15 @@ describe('subject view: search, filter and sort', () => {
         expect(isSortOption(undefined)).toBe(false);
     });
 });
+
+it('combines title and content hits before filtering and sorting subjects', () => {
+    const subjects = [
+        subject('a', 'Zoology', 50, {}, ['Cells']),
+        subject('b', 'Trees', 10),
+        subject('c', 'Biology', 100, {}, ['Plants'])
+    ];
+    const hits = new Map([['a-0', true], ['c-0', true]]);
+    const filter = view({ query: 'tree', status: 'in-progress', sort: 'name' });
+    expect(names(applySubjectView(subjects, filter, hits))).toEqual(['Trees', 'Zoology']);
+    expect(names(applySubjectView(subjects, filter))).toEqual(['Trees']);
+});

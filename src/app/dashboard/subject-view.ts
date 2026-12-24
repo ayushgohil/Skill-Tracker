@@ -44,7 +44,7 @@ export function isViewChanged(view: SubjectView): boolean {
 }
 
 /** Lower case and without accents, so "cafe" finds "Café". */
-function normalize(text: string): string {
+export function normalize(text: string): string {
     return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 }
 
@@ -80,8 +80,9 @@ function matchesStatus(subject: SubjectWithTopics, status: StatusFilter): boolea
 }
 
 /** Applies the search, the status filter and the sort. Never changes the input list. */
-export function applySubjectView(subjects: SubjectWithTopics[], view: SubjectView): SubjectWithTopics[] {
-    const result = subjects.filter(s => matchesQuery(s, view.query) && matchesStatus(s, view.status));
+export function applySubjectView(subjects: SubjectWithTopics[], view: SubjectView, hits?: ReadonlyMap<string, unknown>): SubjectWithTopics[] {
+    const result = subjects.filter(s => matchesStatus(s, view.status) &&
+        (matchesQuery(s, view.query) || s.topics?.some(t => hits?.has(t.id))));
 
     switch (view.sort) {
         case 'name':
