@@ -53,7 +53,7 @@ img { display: block; width: 100%; height: auto; }
     display: grid;
     grid-template-columns: repeat(4, minmax(0,1fr));
     gap: 12px;
-    padding-block: 44px;
+    padding-block: 32px;
 }
 .tools li {
     display: grid;
@@ -112,7 +112,7 @@ footer strong { margin-right: auto; color: var(--ink); }
 }
 .band { border-color: var(--line); }
 .kicker i { display: inline-block; width: 12px; height: 12px; background: var(--blue); border-radius: 3px; }
-.chapter-heading { text-align: center; margin-bottom: 42px; }
+.chapter-heading { text-align: center; margin-bottom: 30px; }
 .chapter-heading .kicker { justify-content: center; }
 .chapter-heading p { max-width: 58ch; margin-inline: auto; text-wrap: balance; }
 .panel {
@@ -125,6 +125,30 @@ footer strong { margin-right: auto; color: var(--ink); }
     transition: transform .25s;
 }
 .week-grid { display: grid; grid-template-columns: 46% 1fr; gap: 24px; max-width: 1010px; margin-inline: auto; }
+.revision {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: 1fr 46%;
+    align-items: center;
+    gap: 28px;
+    padding: 20px 28px;
+}
+.revision h3 { font: 720 24px 'Bricolage Grotesque', var(--font-heading); letter-spacing: -.035em; }
+.revision p { margin-top: 6px; font-size: 15px; line-height: 1.5; }
+.revision-task {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: var(--wash);
+    border-radius: 14px;
+    padding: 16px;
+}
+.revision-task > div { padding-left: 12px; border-left: 4px solid var(--blue); }
+.revision-task span { display: block; margin-top: 4px; font-size: 13px; color: var(--copy); }
+.revision-task .btn-primary { background: var(--button); min-width: 94px; }
+.revised > div { border-color: var(--green); }
+.revised .btn-primary { color: var(--blue); background: var(--sheet); box-shadow: inset 0 0 0 1px var(--blue); }
 .map, .review { padding: 25px 28px; }
 .explorer { display: flex; flex-direction: column; justify-content: space-between; }
 .review { display: flex; flex-direction: column; }
@@ -224,7 +248,14 @@ footer strong { margin-right: auto; color: var(--ink); }
     .tools { grid-template-columns: repeat(2, minmax(0,1fr)); }
 }
 @media (max-width: 860px) {
-    .band { padding-block: 46px; }
+    .band { padding-block: 36px; }
+    .week-grid { gap: 14px; }
+    .revision { grid-template-columns: 1fr; gap: 14px; padding: 18px; }
+    .revision h3 { font-size: 21px; }
+    .revision p { font-size: 14px; }
+    .revision-task { padding: 12px; }
+    .revision-task > div { padding-left: 8px; }
+    .revision-task .btn-primary { min-width: 78px; padding-inline: 10px; }
     .week-grid, .duo { grid-template-columns: 1fr; max-width: 516px; }
     .duo { text-align: center; gap: 32px; }
     .duo .kicker { justify-content: center; }
@@ -241,7 +272,7 @@ footer strong { margin-right: auto; color: var(--ink); }
     .map, .day-info, .share { padding: 18px 19px; }
     .cell::before { inset: 2.5px; }
     .shared-line { grid-template-columns: 1fr 60px 60px; }
-    .tools { padding-block: 36px; gap: 10px; }
+    .tools { padding-block: 26px; gap: 10px; }
     .tools li { padding: 14px; font-size: 15px; }
     .tools li span { font-size: 13px; }
     footer { font-size: 13px; flex-wrap: wrap; gap: 14px; }

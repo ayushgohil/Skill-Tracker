@@ -188,6 +188,26 @@ describe('LandingComponent', () => {
         expect(demo.count()).toBe(0);
     });
 
+    it('revises and undoes the sample topic without changing checklist progress', () => {
+        media('(prefers-reduced-motion: reduce)');
+        const fixture = TestBed.createComponent(LandingComponent);
+        fixture.detectChanges();
+        const root: HTMLElement = fixture.nativeElement;
+        const task = root.querySelector<HTMLElement>('.revision-task')!;
+        const button = task.querySelector('button')!;
+        const before = fixture.componentInstance.today();
+        expect(task.textContent).toContain('Revision 1 of 3');
+        button.click();
+        fixture.detectChanges();
+        expect(task.textContent).toContain('Next in 6 days');
+        expect(button.textContent.trim()).toBe('Undo');
+        button.click();
+        fixture.detectChanges();
+        expect(task.textContent).toContain('Due today');
+        expect(button.textContent.trim()).toBe('Revised');
+        expect(fixture.componentInstance.today()).toBe(before);
+    });
+
     it('keeps the recap in sync and limits weekly focus to three unfinished topics', () => {
         const fixture = TestBed.createComponent(LandingComponent);
         fixture.detectChanges();

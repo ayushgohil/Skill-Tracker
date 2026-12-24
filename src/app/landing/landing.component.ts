@@ -28,6 +28,7 @@ export class LandingComponent {
     readonly candidates = computed(() => [
         ...sampleTopics.filter((_, i) => !this.completed()[i]), 'Binary search', 'Sorting', 'Trees', 'Graphs'
     ]);
+    readonly revised = signal(false);
     readonly stars = signal<string[]>([]);
 
     toggleStar(topic: string) {
