@@ -70,27 +70,12 @@ nav a:not(.btn-primary) { padding: 11px 0; transition: translate .2s; }
     overflow: clip;
     background-image: radial-gradient(ellipse 48% 68% at 80% 60%, var(--glow), transparent);
 }
-.field, .squares { position: absolute; inset: 0; pointer-events: none; z-index: -1; }
+.field { position: absolute; inset: 0; pointer-events: none; z-index: -1; }
 :host {
-    --grid-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Crect x='3' y='3' width='18' height='18' rx='3'/%3E%3C/svg%3E") right bottom repeat;
+    --grid-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Crect x='3' y='3' width='18' height='18' rx='4'/%3E%3C/svg%3E") right bottom repeat;
 }
-.squares, .light, .surge { mask: var(--grid-mask); }
-.squares {
-    background: radial-gradient(ellipse 63% 64% at 28% 45%, transparent 14%, var(--blue));
-    opacity: .052;
-}
-.night .squares { opacity: .075; }
-.field .mosaic { position: absolute; right: 0; bottom: 0; width: 1440px; height: 720px; fill: var(--blue); stroke: none; }
-.light {
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    width: 216px;
-    height: 216px;
-    opacity: 0;
-    background: radial-gradient(circle, var(--blue) 3%, color-mix(in srgb, var(--blue) 45%, transparent) 25%, transparent 68%);
-    transition: opacity .42s, transform .11s ease-out;
-}
+.surge { mask: var(--grid-mask); }
+.mosaic { display: block; width: 100%; height: 100%; }
 .hero-layout {
     display: grid;
     grid-template-columns: minmax(0,1fr) min(40vw,496px);
@@ -100,6 +85,7 @@ nav a:not(.btn-primary) { padding: 11px 0; transition: translate .2s; }
     padding-block: clamp(42px,6vh,88px);
 }
 .intro { position: relative; padding-bottom: 26px; }
+.hero .kicker { width: fit-content; }
 .kicker {
     font-weight: 800;
     font-size: 13px;
@@ -112,13 +98,15 @@ nav a:not(.btn-primary) { padding: 11px 0; transition: translate .2s; }
 }
 .kicker svg { stroke: none; fill: currentColor; width: 23px; height: 23px; }
 h1 {
+    display: grid;
     font: 740 min(5.42vw, 76px)/1 'Bricolage Grotesque', var(--font-heading);
     letter-spacing: -.051em;
     margin-left: -.04em;
 }
-h1 span { display: block; }
+/* Leave space for descenders inside each mask without changing the line pitch. */
+h1 span { display: block; width: fit-content; overflow: hidden; padding: .15em .08em; margin: -.15em -.08em; }
 h1 span:last-child { color: var(--blue); }
-h1 b { display: inline-block; font-weight: inherit; }
+h1 b { display: block; font-weight: inherit; }
 .intro p {
     font-size: clamp(17px,1.38vw,20px);
     line-height: 1.58;
@@ -148,9 +136,9 @@ app-learning-demo {
     transition: transform .36s cubic-bezier(.2,.75,.25,1);
 }
 .note { text-align: center; font-size: 13px; font-weight: 550; color: var(--copy); margin-top: 14px; }
-@keyframes word-in {
-    from { transform: translateY(42px) rotate(2deg); opacity: .08; }
-    to { transform: none; opacity: 1; }
+@keyframes line-in {
+    from { transform: translateY(115%); }
+    to { transform: none; }
 }
 @keyframes settle {
     from { opacity: .1; transform: translate(52px,35px) rotate(3deg); }
@@ -160,7 +148,7 @@ app-learning-demo {
 @keyframes read-progress { to { transform: scaleX(1); } }
 /* Explicit names keep Angular's scoped keyframes intact in optimized builds. */
 .hero:not(.snapshot) h1 b {
-    animation-name: word-in;
+    animation-name: line-in;
     animation-duration: .58s;
     animation-timing-function: cubic-bezier(.21,.84,.26,1);
     animation-fill-mode: backwards;
@@ -175,12 +163,8 @@ app-learning-demo {
 .masthead .wrap { animation-name: condense; }
 .reading { animation-name: read-progress; }
 @media (prefers-reduced-motion: no-preference) {
-    h1 b:nth-child(2) { animation-delay: .09s; }
-    h1 span:nth-child(2) b { animation-delay: .18s; }
-    h1 span:nth-child(2) b:nth-child(2) { animation-delay: .27s; }
-    h1 span:last-child b { animation-delay: .36s; }
-    h1 span:last-child b:nth-child(2) { animation-delay: .45s; }
-    h1 span:last-child b:nth-child(3) { animation-delay: .54s; }
+    h1 span:nth-child(2) b { animation-delay: .16s; }
+    h1 span:last-child b { animation-delay: .32s; }
     @supports (animation-timeline: scroll()) {
         .masthead .wrap, .reading {
             animation-duration: auto;
@@ -201,13 +185,12 @@ app-learning-demo {
 @media (max-width: 860px) {
     .hero-layout { grid-template-columns: 1fr; text-align: center; gap: 38px; }
     .intro { padding: 0; }
-    h1 { font-size: min(9.6vw,68px); }
+    h1 { font-size: min(9.6vw,68px); justify-items: center; }
     .kicker, .action { justify-content: center; }
+    .hero .kicker { margin-inline: auto; }
     .action { flex-wrap: wrap; }
     .intro p { margin: 20px auto 25px; }
     .preview { max-width: 488px; margin-inline: auto; }
-    .field .mosaic { opacity: .52; }
-    .squares { background: radial-gradient(ellipse 75% 35% at 50% 22%, transparent, var(--blue)); }
 }
 @media (max-width: 680px) {
     .masthead .wrap { width: calc(100% - 30px); height: 73px; }
@@ -232,7 +215,7 @@ app-learning-demo {
     .action { flex-direction: column; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .surge, .light, .reading { display: none; }
+    .surge, .reading { display: none; }
     .masthead *, .hero * { animation: none !important; transition: none !important; transform: none !important; scale: none !important; }
 }
 

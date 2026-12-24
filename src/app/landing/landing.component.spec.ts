@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
+import { trailDecay, trailStrength } from './hero-grid';
 import { heatLevel } from './sample-grid';
 import { LandingComponent } from './landing.component';
 import { TopicCollectionComponent } from './topic-collection.component';
@@ -65,6 +66,75 @@ describe('LandingComponent', () => {
         expect(page.querySelectorAll('.hero [role="checkbox"]').length).toBe(4);
     });
 
+    it('lights a tap with smooth falloff out to 55 pixels', () => {
+        const tap = { x: 20, y: 0 };
+        expect([0, 27.5, 55, 80].map(y => trailStrength({ x: 20, y }, tap, tap))).toEqual([1, .5, 0, 0]);
+    });
+
+    it('fills the entire segment between fast moves without extending past the ends', () => {
+        const start = { x: 30, y: 60 }, end = { x: 630, y: 360 };
+        for (let i = 0; i <= 25; i++) {
+            expect(trailStrength({ x: 30 + i * 24, y: 60 + i * 12 }, start, end)).toBeCloseTo(1);
+        }
+        expect(trailStrength({ x: 690, y: 390 }, start, end)).toBe(0);
+    });
+
+    it('keeps the trail fade consistent across refresh rates', () => {
+        expect(trailDecay(1000 / 60)).toBeCloseTo(.955, 6);
+        for (const hz of [30, 60, 120, 144]) {
+            expect(trailDecay(1000 / hz) ** (hz * 1.5)).toBeCloseTo(.955 ** 90, 6);
+        }
+    });
+
+    it('keeps one mask per headline line and an accessible static heading', () => {
+        const heading = render().querySelector('h1')!;
+        const lines = Array.from(heading.querySelectorAll('span > b'), line => line.textContent);
+        expect(lines).toHaveLength(3);
+        expect(lines.join(' ')).toBe(heading.getAttribute('aria-label'));
+    });
+
+    it('waits for arrival and ignores stale rewards after unticking or resetting', () => {
+        const fixture = TestBed.createComponent(LandingComponent);
+        fixture.detectChanges();
+        const page: HTMLElement = fixture.nativeElement;
+        const topic = page.querySelectorAll<HTMLButtonElement>('.topic')[1];
+        const cell = page.querySelector<HTMLElement>('.today')!;
+        const animations: Animation[] = [];
+        const previous = HTMLElement.prototype.animate;
+        HTMLElement.prototype.animate = () => {
+            const animation = { cancel: vi.fn() } as unknown as Animation;
+            animations.push(animation);
+            return animation;
+        };
+        try {
+            topic.click();
+            fixture.detectChanges();
+            expect(cell.dataset['level']).toBe('1');
+            const flight = animations[0];
+            flight.onfinish!.call(flight, { type: 'finish' } as AnimationPlaybackEvent);
+            fixture.detectChanges();
+            expect(cell.dataset['level']).toBe('2');
+            topic.click();
+            const next = animations.length;
+            topic.click();
+            const stale = animations[next];
+            const finish = stale.onfinish!;
+            topic.click();
+            expect(stale.cancel).toHaveBeenCalled();
+            topic.click();
+            finish.call(stale, { type: 'finish' } as AnimationPlaybackEvent);
+            fixture.detectChanges();
+            expect(cell.dataset['level']).toBe('1');
+            page.querySelector<HTMLButtonElement>('.reset')!.click();
+            fixture.detectChanges();
+            expect(page.querySelector('.prize')).toBeNull();
+            expect(cell.dataset['level']).toBe('1');
+            expect(fixture.componentInstance.today()).toBe(1);
+        } finally {
+            HTMLElement.prototype.animate = previous;
+        }
+    });
+
     it('updates completion, activity and XP together, and resets the sample', () => {
         const fixture = TestBed.createComponent(LandingComponent);
         fixture.detectChanges();
@@ -73,7 +143,7 @@ describe('LandingComponent', () => {
         const check = (done: number) => {
             fixture.detectChanges();
             expect(root.querySelector('.progress-dial')?.textContent?.trim()).toBe(done * 25 + '%');
-            expect(root.querySelector('.today')?.getAttribute('data-level')).toBe(String(heatLevel(done)));
+            expect(root.querySelector('.today')?.getAttribute('data-level')).toBe(String(done));
             expect(root.querySelector('[role="status"]')?.textContent).toContain(done * 100 + ' XP');
         };
         check(1);

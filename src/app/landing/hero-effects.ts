@@ -1,21 +1,6 @@
 import { afterNextRender, DestroyRef, Directive, ElementRef, inject, NgZone } from '@angular/core';
 
-// Static SVG paths keep the decorative grid out of the tab order and the DOM small.
-export function makeMosaic(): string[] {
-    const paths = ['', '', '', '', ''];
-    for (let x = 0; x < 60; x++) {
-        for (let y = 0; y < 30; y++) {
-            // Two clusters taper away from the edges, leaving room for the headline.
-            const edge = Math.min(Math.hypot(x * .6, 31 - y), Math.hypot((60 - x) * .85, (y - 16) * .46));
-            const noise = Math.abs(Math.sin(x * 132.8 + y * 54.2) * 193.9) % 1;
-            const level = Math.floor((1 - edge / 12) * 5.6 + noise * 4 - 3.5);
-            if (level >= 0 && noise > .18) {
-                paths[Math.min(4, level)] += `M${x*24+6} ${y*24+3}h12q3 0 3 3v12q0 3-3 3h-12q-3 0-3-3v-12q0-3 3-3z`;
-            }
-        }
-    }
-    return paths;
-}
+import { attachGrid } from './hero-grid';
 
 @Directive({ selector: '[appHeroEffects]' })
 export class HeroEffectsDirective {
@@ -32,29 +17,23 @@ export class HeroEffectsDirective {
         const demo = root.querySelector<HTMLElement>('app-learning-demo');
         const panel = root.matches('.window,.panel') ? root : null;
         const surface = demo ?? panel;
-        const light = root.querySelector<HTMLElement>('.light');
         const reduce = matchMedia('(prefers-reduced-motion: reduce)');
         const events = new AbortController();
         const options = { signal: events.signal, passive: true };
+        const canvas = root.querySelector<HTMLCanvasElement>('canvas.mosaic');
+        if (canvas && typeof ResizeObserver !== 'undefined' && typeof IntersectionObserver !== 'undefined') {
+            attachGrid(root, canvas, reduce, events.signal);
+        }
         let magnet: HTMLElement | null = null;
 
         function clear() {
             magnet?.style.removeProperty('translate');
             magnet = null;
-            if (light) light.style.opacity = '0';
             for (const key of ['transform', '--x', '--y', '--lit']) surface?.style.removeProperty(key);
         }
 
         function point(target: HTMLElement, x: number, y: number) {
             if (reduce.matches) return;
-            if (light) {
-                // The pattern is anchored at the lower right. Snap to its 24px cells.
-                const rect = root.getBoundingClientRect();
-                const dx = Math.floor((x - rect.right) / 24) * 24 + 120;
-                const dy = Math.floor((y - rect.bottom) / 24) * 24 + 120;
-                light.style.transform = `translate(${dx}px, ${dy}px)`;
-                light.style.opacity = '1';
-            }
             if (surface) {
                 const r = (demo?.parentElement ?? root).getBoundingClientRect();
                 const u = Math.max(0, Math.min((x - r.left) / r.width, 1));
@@ -138,6 +117,11 @@ export function wipeTheme(button: HTMLElement, toggle: () => void) {
         const windowCopy = copy.querySelector<HTMLElement>('.pinned');
         if (pinned && windowCopy) {
             windowCopy.style.cssText = `position:fixed; top:${pinned.top}px; left:${pinned.left}px; width:${pinned.width}px;`;
+        }
+        const grid = section.querySelector<HTMLCanvasElement>('canvas.mosaic');
+        if (grid) {
+            copy.querySelector<HTMLCanvasElement>('canvas.mosaic')?.getContext('2d')?.drawImage(grid, 0, 0);
+            copy.querySelectorAll('.prize').forEach(el => el.remove());
         }
         snapshot.append(copy);
     }
