@@ -29,10 +29,11 @@
                 <span class="w-1 h-10 shrink-0 rounded-full" [style.background]="item.subject.color"></span>
                 <div class="min-w-0">
                     <h3 class="text-sm sm:text-base font-bold break-words hover:underline">{{ item.topic.title }}</h3>
-                    <p class="text-xs mt-1 leading-5 break-words" style="color:var(--text-2)">
-                        {{ item.subject.name }} · Revision {{ item.row.reviewed.length + 1 }} of 3
+                    <p class="flex flex-wrap items-center gap-x-2 text-xs mt-1 leading-5 break-words" style="color:var(--text-2)">
+                        <span class="min-w-0 w-full sm:w-auto">{{ item.subject.name }}</span>
+                        <span class="whitespace-nowrap">Revision {{ item.row.reviewed.length + 1 }} of 3</span>
                         @if (item.overdue) {
-                            <strong class="inline-block" style="color:var(--accent)"> · Overdue</strong>
+                            <strong class="whitespace-nowrap" style="color:var(--accent)">Overdue</strong>
                         }
                     </p>
                 </div>
