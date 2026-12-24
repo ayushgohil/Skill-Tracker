@@ -8,7 +8,8 @@ import { SubtopicsService } from '../../core/services/subtopics.service';
 import { ToastService } from '../../core/services/toast.service';
 import { PendingDeleteService } from '../../core/services/pending-delete.service';
 import { NetworkStatusService } from '../../core/services/network-status.service';
-import { Subject, TopicWithProgress, Depth } from '../../core/models';
+import { PasteTopicsComponent } from './paste-topics.component';
+import { Subject, Topic, TopicWithProgress, Depth } from '../../core/models';
 import {
     TopicItemComponent,
     ProgressChange,
@@ -34,7 +35,7 @@ const DEPTH_ORDER: Record<Depth, number> = { shallow: 0, medium: 1, deep: 2 };
 @Component({
     selector: 'app-subject-detail',
     standalone: true,
-    imports: [TopicItemComponent, ToastComponent, BottomNavComponent, FormsModule, DragDropModule, ShareModalComponent],
+    imports: [PasteTopicsComponent, TopicItemComponent, ToastComponent, BottomNavComponent, FormsModule, DragDropModule, ShareModalComponent],
     templateUrl: './subject-detail.component.html',
     animations: [staggerList, fadeSlideInOut]
 })
@@ -65,6 +66,7 @@ export class SubjectDetailComponent implements OnInit, OnDestroy {
     showSortMenu = signal(false);
 
     // Add topic
+    showPasteTopics = signal(false);
     showAddTopic = signal(false);
     newTopicTitle = '';
     newTopicDepth: Depth = 'medium';
@@ -126,7 +128,7 @@ export class SubjectDetailComponent implements OnInit, OnDestroy {
         'completed-first': 'Completed first'
     };
 
-    private subjectId = '';
+    subjectId = '';
     private clickOutsideHandler = (e: MouseEvent) => {
         const target = e.target as HTMLElement;
         if (!target.closest('.sort-menu-container')) {
@@ -249,7 +251,7 @@ export class SubjectDetailComponent implements OnInit, OnDestroy {
         const kbEvent = event as KeyboardEvent;
         const target = kbEvent.target as HTMLElement;
         const tag = target.tagName;
-        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable) return;
+        if (this.showPasteTopics() || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable) return;
 
         const openId = this.expandedTopicId();
         if (!openId) return;
@@ -382,6 +384,18 @@ export class SubjectDetailComponent implements OnInit, OnDestroy {
     }
 
     // ── Add Topic (optimistic, no reload) ─────────────
+    onTopicsAdded(added: Topic[]) {
+        this.showPasteTopics.set(false);
+        if (!added.length) {
+            this.toast.info('These topics are already in the subject.');
+            return;
+        }
+        this.topics.update(current => [...current, ...added.map(topic => ({
+            ...topic, completed: false, notes: '', subtopics: []
+        }))]);
+        this.toast.success(added.length === 1 ? 'Topic added.' : added.length + ' topics added.');
+    }
+
     async addTopic() {
         if (!this.newTopicTitle.trim()) return;
         this.savingTopic.set(true);

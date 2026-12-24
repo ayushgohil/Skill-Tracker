@@ -209,6 +209,19 @@ export class TopicsService {
         return data as Topic;
     }
 
+    async pasteTopics(subjectId: string, titles: string[], depth: Depth): Promise<Topic[]> {
+        if (!titles.length) return [];
+        this.cacheService.incrementDbCall('pasteTopics');
+        const { data, error } = await supabase.rpc('paste_topics', {
+            p_subject_id: subjectId,
+            p_titles: titles,
+            p_depth: depth
+        });
+        if (error) throw error;
+        this.cacheService.clearSubjects();
+        return data as Topic[];
+    }
+
     async updateTopicsOrder(orderedTopics: Topic[]): Promise<void> {
         this.cacheService.incrementDbCall('updateTopicsOrder');
         if (!orderedTopics.length) return;

@@ -1,0 +1,50 @@
+<dialog #dialog aria-labelledby="paste-heading" (cancel)="$event.preventDefault(); close()">
+    <header>
+        <h2 id="paste-heading">Paste a list</h2>
+        <button type="button" class="icon" aria-label="Close" [disabled]="saving()" (click)="close()">×</button>
+    </header>
+    <div class="body">
+        <section>
+            <label for="list-source">Topic list</label>
+            <p>One topic per line. Bullets and numbering are removed.</p>
+            <textarea id="list-source" autofocus [disabled]="saving()" [ngModel]="source()"
+                (ngModelChange)="updateSource($event)" placeholder="1. Arrays&#10;2. Linked lists&#10;3. Stacks"></textarea>
+            <label for="list-depth">Depth for all topics</label>
+            <select id="list-depth" [(ngModel)]="depth" [disabled]="saving()">
+                <option value="shallow">Shallow (Overview)</option>
+                <option value="medium">Medium (Core Competency)</option>
+                <option value="deep">Deep (Expertise)</option>
+            </select>
+        </section>
+        <section>
+            <div class="summary" aria-live="polite">
+                <h3>Preview</h3>
+                <strong>{{ count() }} new @if (review().skipped) { · {{ review().skipped }} skipped }</strong>
+            </div>
+            <p>Edit any title. Only new topics will be added.</p>
+            <div class="rows">
+                @for (row of rows(); track $index; let i = $index) {
+                    <div class="row" [class.skipped]="review().reasons[i]">
+                        <span>{{ i + 1 }}</span>
+                        <div>
+                            <input type="text" [attr.aria-label]="'Topic ' + (i + 1)" [disabled]="saving()"
+                                [ngModel]="row" (ngModelChange)="edit(i, $event)">
+                            @if (review().reasons[i]) { <small>{{ review().reasons[i] }} · skipped</small> }
+                        </div>
+                        <button class="icon" type="button" [attr.aria-label]="'Remove topic ' + (i + 1)"
+                            [disabled]="saving()" (click)="edit(i, null)">×</button>
+                    </div>
+                } @empty {
+                    <p class="empty">Your topics will appear here.</p>
+                }
+            </div>
+        </section>
+    </div>
+    @if (error()) { <p role="alert">{{ error() }}</p> }
+    <footer>
+        <button type="button" [disabled]="saving()" (click)="close()">Cancel</button>
+        <button type="button" class="btn-primary" [disabled]="saving() || !count()" (click)="save()">
+            {{ saving() ? 'Adding…' : 'Add ' + count() + (count() === 1 ? ' topic' : ' topics') }}
+        </button>
+    </footer>
+</dialog>
