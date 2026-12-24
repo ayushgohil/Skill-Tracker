@@ -3,12 +3,6 @@
   "index": "/index.html",
   "assetGroups": [
     {
-      "name": "hero-3d",
-      "installMode": "lazy",
-      "updateMode": "lazy",
-      "resources": { "files": ["/hero-keys-*.js"] }
-    },
-    {
       "name": "app",
       "installMode": "prefetch",
       "resources": {

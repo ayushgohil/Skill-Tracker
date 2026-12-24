@@ -85,6 +85,7 @@ nav a:not(.btn-primary) { padding: 11px 0; transition: translate .2s; }
     padding-block: clamp(42px,6vh,88px);
 }
 .intro { position: relative; padding-bottom: 26px; }
+.hero .kicker { width: fit-content; }
 .kicker {
     font-weight: 800;
     font-size: 13px;
@@ -186,6 +187,7 @@ app-learning-demo {
     .intro { padding: 0; }
     h1 { font-size: min(9.6vw,68px); justify-items: center; }
     .kicker, .action { justify-content: center; }
+    .hero .kicker { margin-inline: auto; }
     .action { flex-wrap: wrap; }
     .intro p { margin: 20px auto 25px; }
     .preview { max-width: 488px; margin-inline: auto; }

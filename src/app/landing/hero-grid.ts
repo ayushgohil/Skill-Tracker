@@ -1,16 +1,26 @@
-interface Cell {
-    x: number;
-    y: number;
+interface Point { x: number; y: number }
+
+interface Cell extends Point {
     opacity: number;
     exposure: number;
+    glow: number;
+    held: number;
 }
 
-export interface GridLayout {
-    cells: Cell[];
-    width: number;
-    height: number;
-    blue: string;
-    ratio: number;
+const radius = 55;
+
+export function trailDecay(elapsedMs: number) {
+    return .955 ** (elapsedMs * 60 / 1000);
+}
+
+// Distance to the whole stroke fills the spaces between sparse pointer events.
+export function trailStrength(cell: Point, start: Point, end: Point) {
+    const dx = end.x - start.x, dy = end.y - start.y;
+    const px = cell.x - start.x, py = cell.y - start.y;
+    const lengthSquared = dx * dx + dy * dy;
+    const t = lengthSquared ? Math.max(0, Math.min(1, (px * dx + py * dy) / lengthSquared)) : 0;
+    const falloff = Math.max(0, 1 - Math.hypot(px - t * dx, py - t * dy) / radius);
+    return falloff * falloff * (3 - 2 * falloff);
 }
 
 // Preserve the original two clusters, anchored to the lower right of the hero.
@@ -26,58 +36,77 @@ export function attachGrid(root: HTMLElement, canvas: HTMLCanvasElement, reduce:
     const context = canvas.getContext('2d');
     if (!context) return;
     const ctx = context;
-    const desktop = matchMedia('(min-width: 861px) and (any-hover: hover) and (any-pointer: fine)');
     const intro = root.querySelector<HTMLElement>('.intro')!;
     const surge = root.querySelector<HTMLElement>('.surge')!;
     const options = { signal, passive: true };
     let visible = false;
-    let failed = false;
-    let layer: HTMLCanvasElement | undefined;
-    let context3d: WebGL2RenderingContext | null = null;
-    let keys: ReturnType<typeof import('./hero-keys').createKeys> | undefined;
-    let grid: GridLayout;
+    const cells: Cell[] = [];
+    const active = new Set<Cell>();
+    let previous: Point | undefined;
+    let frame = 0, last = 0;
 
-    function dispose() {
-        canvas.style.visibility = '';
-        layer?.removeEventListener('webglcontextlost', fallback);
-        layer?.remove();
-        layer = undefined;
-        if (keys) keys.dispose();
-        else context3d?.getExtension('WEBGL_lose_context')?.loseContext();
-        context3d = null;
-        keys = undefined;
+    function draw(cell: Cell) {
+        const size = 18 + 2 * cell.glow;
+        ctx.globalAlpha = cell.opacity + (1 - cell.opacity) * cell.glow;
+        ctx.beginPath();
+        ctx.roundRect(cell.x - size / 2, cell.y - size / 2, size, size, 4);
+        ctx.fill();
     }
 
-    function fallback() {
-        failed = true;
-        dispose();
+    function fade(now: number) {
+        frame = 0;
+        const decay = trailDecay(Math.max(0, now - last));
+        last = now;
+        let fading = false;
+        for (const cell of active) {
+            cell.glow = Math.max(cell.held, cell.glow * decay);
+            if (cell.glow - cell.held < .016) cell.glow = cell.held;
+            else fading = true;
+            ctx.clearRect(cell.x - 11, cell.y - 11, 22, 22);
+            draw(cell);
+            if (!cell.glow) active.delete(cell);
+        }
+        if (fading) frame = requestAnimationFrame(fade);
     }
 
-    async function enable() {
-        if (layer || failed || !visible || !desktop.matches || reduce.matches) return;
-        // Probe WebGL before requesting Three. Keep the flat canvas visible until first paint.
-        const surface = canvas.cloneNode(false) as HTMLCanvasElement;
-        layer = surface;
-        try {
-            const gl = surface.getContext('webgl2', { alpha: true, antialias: true, preserveDrawingBuffer: true });
-            if (!gl) return fallback();
-            context3d = gl;
-            surface.addEventListener('webglcontextlost', fallback, { once: true });
-            const { createKeys } = await import('./hero-keys');
-            if (layer !== surface || signal.aborted) return;
-            keys = createKeys(surface, gl);
-            if (visible) showKeys();
-        } catch {
-            if (layer === surface) fallback();
+    function schedule() {
+        if (!frame && active.size) {
+            last = performance.now();
+            frame = requestAnimationFrame(fade);
         }
     }
 
-    function showKeys() {
-        if (!keys || !layer) return;
-        keys.layout(grid);
-        layer.style.cssText = 'position:absolute; inset:0';
-        canvas.after(layer);
-        canvas.style.visibility = 'hidden';
+    function trace(event: PointerEvent | Touch) {
+        if (!visible || reduce.matches) return;
+        const rect = canvas.getBoundingClientRect();
+        const end = { x: event.clientX - rect.left, y: event.clientY - rect.top };
+        const start = previous ?? end;
+        const left = Math.min(start.x, end.x) - radius, right = Math.max(start.x, end.x) + radius;
+        const top = Math.min(start.y, end.y) - radius, bottom = Math.max(start.y, end.y) + radius;
+        for (const cell of active) cell.held = 0;
+        for (const cell of cells) {
+            if (!cell.exposure || cell.x < left || cell.x > right || cell.y < top || cell.y > bottom) continue;
+            const strength = cell.exposure * trailStrength(cell, start, end);
+            if (!strength) continue;
+            cell.glow = Math.max(cell.glow, strength);
+            cell.held = cell.exposure * trailStrength(cell, end, end);
+            active.add(cell);
+        }
+        previous = end;
+        schedule();
+    }
+
+    function leave() {
+        previous = undefined;
+        for (const cell of active) cell.held = 0;
+        schedule();
+    }
+
+    function stop() {
+        cancelAnimationFrame(frame);
+        frame = 0;
+        previous = undefined;
+        active.clear();
     }
 
     function layout() {
@@ -90,7 +119,8 @@ export function attachGrid(root: HTMLElement, canvas: HTMLCanvasElement, reduce:
         const blue = getComputedStyle(root).getPropertyValue('--blue').trim();
         const boxes = Array.from(root.querySelectorAll('.kicker, h1 span, .intro p, .action > *, .note'))
             .map(el => el.getBoundingClientRect()).filter(box => box.width);
-        const cells: Cell[] = [];
+        stop();
+        cells.length = 0;
         for (let i = 0; i * 24 < width; i++) {
             for (let j = 0; j * 24 < height; j++) {
                 const x = width - i * 24 - 12, y = height - j * 24 - 12;
@@ -104,44 +134,41 @@ export function attachGrid(root: HTMLElement, canvas: HTMLCanvasElement, reduce:
                     : (Math.hypot((x / width - .28) / .63, (y / height - .45) / .64) - .14) / .86;
                 const base = (dark ? .075 : .052) * Math.max(0, Math.min(1, fade));
                 const accent = mosaic(59 - i, 29 - j) * (mobile ? .52 : 1);
-                cells.push({ x, y, exposure, opacity: base * (.3 + .7 * exposure) + (1 - base) * accent * exposure });
+                cells.push({ x, y, exposure, glow: 0, held: 0, opacity: base * (.3 + .7 * exposure) + (1 - base) * accent * exposure });
             }
         }
         const ratio = Math.min(devicePixelRatio, 2);
-        grid = { cells, width, height, blue, ratio };
         canvas.width = Math.round(width * ratio);
         canvas.height = Math.round(height * ratio);
         ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
         ctx.fillStyle = blue;
-        for (const cell of cells) {
-            ctx.globalAlpha = cell.opacity;
-            ctx.beginPath();
-            ctx.roundRect(cell.x - 9, cell.y - 9, 18, 18, 4);
-            ctx.fill();
-        }
+        for (const cell of cells) draw(cell);
         // Cut the entire intro out of the completion sweep, including gaps between lines.
         const b = intro.getBoundingClientRect();
         const x = b.left - rect.left - 12, y = b.top - rect.top - 12;
         surge.style.clipPath = `path(evenodd, "M0 0H${width}V${height}H0Z M${x} ${y}h${b.width + 24}v${b.height + 24}h-${b.width + 24}Z")`;
-        if (keys) showKeys();
-        else void enable();
     }
 
-    function preference() {
-        if (!desktop.matches || reduce.matches) dispose();
-        else void enable();
+    // Passive touch events continue during native scrolling after pointercancel.
+    function pointer(e: PointerEvent) {
+        if (e.pointerType !== 'touch') trace(e);
     }
-    function leave() { keys?.point(); }
-    root.addEventListener('pointermove', e => {
-        if (!visible || !keys || e.pointerType !== 'mouse') return;
-        const rect = canvas.getBoundingClientRect();
-        keys.point({ x: e.clientX - rect.left, y: e.clientY - rect.top });
-    }, options);
-    root.addEventListener('pointerleave', leave, options);
-    root.addEventListener('pointercancel', leave, options);
-    window.addEventListener('scroll', leave, options);
-    desktop.addEventListener('change', preference, options);
-    reduce.addEventListener('change', preference, options);
+    let touching = false;
+    function touch(e: TouchEvent) {
+        touching = e.touches.length > 0;
+        if (e.touches.length === 1) trace(e.touches[0]);
+        else leave();
+    }
+    root.addEventListener('pointermove', pointer, options);
+    root.addEventListener('pointerdown', pointer, options);
+    root.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') leave(); }, options);
+    root.addEventListener('pointercancel', e => { if (e.pointerType !== 'touch') leave(); }, options);
+    root.addEventListener('touchstart', touch, options);
+    root.addEventListener('touchmove', touch, options);
+    root.addEventListener('touchend', touch, options);
+    root.addEventListener('touchcancel', touch, options);
+    window.addEventListener('scroll', () => { if (!touching) leave(); }, options);
+    reduce.addEventListener('change', layout, options);
     const resize = new ResizeObserver(layout);
     resize.observe(canvas);
     resize.observe(intro);
@@ -151,12 +178,12 @@ export function attachGrid(root: HTMLElement, canvas: HTMLCanvasElement, reduce:
         if (visible === entry.isIntersecting) return;
         visible = entry.isIntersecting;
         if (visible) layout();
-        else keys?.stop();
+        else stop();
     });
     observer.observe(root);
     document.fonts?.ready.then(layout);
     signal.addEventListener('abort', () => {
-        dispose();
+        stop();
         resize.disconnect();
         observer.disconnect();
         theme.disconnect();
