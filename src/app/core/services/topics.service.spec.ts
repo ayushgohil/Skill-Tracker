@@ -35,3 +35,34 @@ describe('TopicsService progress writes', () => {
         expect(rows[3]).toHaveProperty('completed', true);
     });
 });
+
+describe('TopicsService list insert', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    function setup() {
+        const cache = { incrementDbCall: vi.fn(), clearSubjects: vi.fn() };
+        const service = new TopicsService({} as any, cache as any, {} as any);
+        return { service, cache, rpc: vi.spyOn(supabase, 'rpc') };
+    }
+
+    it('sends one ordered request with a single depth and invalidates cached subjects', async () => {
+        const { service, cache, rpc } = setup();
+        const titles = ['Stacks', 'Arrays', 'Heaps'];
+        const data = titles.map((title, order) => ({ title, order }));
+        rpc.mockResolvedValue({ data, error: null } as any);
+        expect(await service.pasteTopics('s', titles, 'deep')).toEqual(data);
+        expect(rpc).toHaveBeenCalledExactlyOnceWith('paste_topics', {
+            p_subject_id: 's', p_titles: titles, p_depth: 'deep'
+        });
+        expect(cache.clearSubjects).toHaveBeenCalledOnce();
+    });
+
+    it('skips empty lists and does not invalidate the cache on failure', async () => {
+        const { service, cache, rpc } = setup();
+        expect(await service.pasteTopics('s', [], 'medium')).toEqual([]);
+        expect(rpc).not.toHaveBeenCalled();
+        rpc.mockResolvedValue({ data: null, error: new Error('offline') } as any);
+        await expect(service.pasteTopics('s', ['One'], 'medium')).rejects.toThrow('offline');
+        expect(cache.clearSubjects).not.toHaveBeenCalled();
+    });
+});

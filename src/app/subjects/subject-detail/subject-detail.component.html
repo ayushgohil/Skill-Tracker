@@ -237,11 +237,22 @@
                 <button (click)="showAddTopic.set(false)" class="w-full text-center text-xs font-bold py-1 touch-manipulation" style="color:var(--text-3)">Cancel</button>
             </div>
             } @else {
+            <div class="grid grid-cols-2 gap-3">
             <button (click)="showAddTopic.set(true)"
                 class="w-full text-sm font-bold py-4 rounded-2xl transition-all flex items-center justify-center gap-2 touch-manipulation"
                 style="border:1px dashed var(--border);color:var(--accent);background:var(--surface-0)">
                 + Add Topic
             </button>
+            <button type="button" (click)="showPasteTopics.set(true)" aria-haspopup="dialog"
+                class="text-sm font-bold py-4 rounded-2xl flex items-center justify-center gap-2 touch-manipulation"
+                style="border:1px solid var(--border);color:var(--accent);background:var(--surface-0)">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <rect x="8" y="2" width="8" height="5" rx="2"/>
+                    <path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2M8 12h8M8 16h8"/>
+                </svg>
+                Paste a list
+            </button>
+            </div>
             }
         </div>
         }
@@ -255,6 +266,11 @@
 </div>
 
 <app-toast />
+
+@if (showPasteTopics()) {
+    <app-paste-topics [subjectId]="subjectId" [topics]="topics()"
+        (closed)="showPasteTopics.set(false)" (added)="onTopicsAdded($event)" />
+}
 
 @if (showShareModal() && subject(); as sub) {
 <app-share-modal [subject]="sub" [partner]="sub.partner ?? null"
