@@ -118,9 +118,9 @@ export function wipeTheme(button: HTMLElement, toggle: () => void) {
         if (pinned && windowCopy) {
             windowCopy.style.cssText = `position:fixed; top:${pinned.top}px; left:${pinned.left}px; width:${pinned.width}px;`;
         }
-        const grid = section.querySelector<HTMLCanvasElement>('canvas.mosaic');
+        const grid = section.querySelector<HTMLCanvasElement>('canvas.mosaic:last-of-type');
         if (grid) {
-            copy.querySelector<HTMLCanvasElement>('canvas.mosaic')?.getContext('2d')?.drawImage(grid, 0, 0);
+            copy.querySelector<HTMLCanvasElement>('canvas.mosaic:last-of-type')?.getContext('2d')?.drawImage(grid, 0, 0);
             copy.querySelectorAll('.prize').forEach(el => el.remove());
         }
         snapshot.append(copy);

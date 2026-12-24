@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
-import { gridEase, gridStrength } from './hero-grid';
+import { advanceSpring, gridStrength } from './key-motion';
 import { heatLevel } from './sample-grid';
 import { LandingComponent } from './landing.component';
 import { TopicCollectionComponent } from './topic-collection.component';
@@ -66,10 +66,25 @@ describe('LandingComponent', () => {
         expect(page.querySelectorAll('.hero [role="checkbox"]').length).toBe(4);
     });
 
-    it('uses quadratic falloff and equal easing over the same time at 60 and 120Hz', () => {
-        expect([0, 65, 130, 200].map(gridStrength)).toEqual([1, .25, 0, 0]);
-        expect(gridEase(1000 / 60)).toBeCloseTo(.16);
-        expect(1 - (1 - gridEase(1000 / 120)) ** 2).toBeCloseTo(.16);
+    it('uses smooth falloff within 110 pixels', () => {
+        expect([0, 27.5, 55, 110, 150].map(gridStrength)).toEqual([1, .84375, .5, 0, 0]);
+    });
+
+    it('overshoots slightly and settles at rest across display refresh rates', () => {
+        for (const rate of [30, 60, 120]) {
+            const key = { height: 0, speed: 0 };
+            let peak = 0;
+            for (let frame = 0; frame < rate * 2; frame++) {
+                advanceSpring(key, 20, 1 / rate);
+                peak = Math.max(peak, key.height);
+            }
+            expect(peak).toBeGreaterThan(20);
+            expect(peak).toBeLessThan(23);
+            expect(key).toEqual({ height: 20, speed: 0 });
+            for (let frame = 0; frame < rate * 2; frame++) advanceSpring(key, 0, 1 / rate);
+            expect(key).toEqual({ height: 0, speed: 0 });
+            expect(advanceSpring(key, 0, 1 / rate)).toBe(false);
+        }
     });
 
     it('keeps one mask per headline line and an accessible static heading', () => {
