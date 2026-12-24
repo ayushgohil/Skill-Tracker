@@ -266,7 +266,13 @@ export class TopicsService {
             if (this.auth.currentUser()?.id !== userId) throw new Error('Account changed before saving.');
             this.cacheService.incrementDbCall('upsertProgress');
             // Only update the edited column. A checkbox may hold an older copy of the notes.
-            const { error } = await supabase.from('user_progress').upsert({
+            // Only the new client enrolls fresh completions. A missing RPC means
+            // the migration was rolled back or has not been installed yet.
+            const result = 'completed' in change ? await supabase.rpc('revision_progress', {
+                p_topic_id: topicId, p_completed: change.completed,
+                p_zone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+            }) : null;
+            const { error } = result && result.error?.code !== 'PGRST202' ? result : await supabase.from('user_progress').upsert({
                 user_id: userId,
                 topic_id: topicId,
                 ...change,

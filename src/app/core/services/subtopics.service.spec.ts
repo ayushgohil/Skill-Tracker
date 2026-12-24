@@ -28,7 +28,8 @@ describe('SubtopicsService atomic changes', () => {
         release();
         await expect(tick).rejects.toThrow('failed');
         await remove;
-        expect(rpc).toHaveBeenLastCalledWith('change_subtopic', {
+        expect(rpc).toHaveBeenLastCalledWith('revision_progress', {
+            p_zone: expect.any(String),
             p_topic_id: 'topic', p_action: 'delete', p_child_id: 'b'
         });
         expect(clear).toHaveBeenCalledWith('subtopics_for_topic_topic');
