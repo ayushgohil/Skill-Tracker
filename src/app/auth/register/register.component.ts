@@ -10,7 +10,7 @@ import { checkPasswordStrength } from '../password-strength';
     selector: 'app-register',
     standalone: true,
     imports: [FormsModule, RouterLink, AuthShellComponent, AuthProgressComponent, GoogleIconComponent, VisibilityComponent],
-    styleUrls: ['../../shared/public-button.css', '../auth-form.css'],
+    styleUrls: ['../../shared/public-button.css', '../auth-form.css', './register.component.css'],
     templateUrl: './register.component.html'
 })
 export class RegisterComponent {

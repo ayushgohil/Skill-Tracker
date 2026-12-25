@@ -8,7 +8,7 @@ main {
     color: var(--ink);
     font-family: var(--font-sans);
 }
-main.night { background: #0b1120; color-scheme: dark; }
+main.night { --error-ink: #ff9eac; background: #0b1120; color-scheme: dark; }
 aside {
     position: relative;
     border-right: 1px solid var(--line);

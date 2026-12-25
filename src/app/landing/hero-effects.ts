@@ -87,7 +87,10 @@ export class HeroEffectsDirective {
 
 // Reveal the new theme through a growing circle in a non-interactive copy of the visible sections.
 export function wipeTheme(button: HTMLElement, toggle: () => void) {
-    const host = button.closest('app-landing');
+    const host = button.closest('app-landing, app-auth-shell');
+    const auth = host?.matches('app-auth-shell');
+    if (auth) button.focus({ preventScroll: true });
+    host?.querySelector(':scope > .theme-copy')?.remove();
     if (!host || !button.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) {
         toggle();
         return;
@@ -95,6 +98,7 @@ export function wipeTheme(button: HTMLElement, toggle: () => void) {
     const { left, top, width, height } = button.getBoundingClientRect();
     const x = left + width / 2, y = top + height / 2;
     const snapshot = document.createElement('div');
+    snapshot.className = 'theme-copy';
     snapshot.inert = true;
     snapshot.setAttribute('aria-hidden', 'true');
     snapshot.style.cssText = 'position:fixed; inset:0; z-index:1000; pointer-events:none; overflow:hidden;';
@@ -105,7 +109,9 @@ export function wipeTheme(button: HTMLElement, toggle: () => void) {
     }
     snapshot.style.background = 'var(--canvas)';
     snapshot.style.color = 'var(--ink)';
-    for (const section of host.querySelectorAll<HTMLElement>(':scope > header, :scope > main > *, :scope > footer')) {
+    // The auth main is one grid. Splitting it would lose the form's column and mobile spacing.
+    const sections = auth ? ':scope > main' : ':scope > header, :scope > main > *, :scope > footer';
+    for (const section of host.querySelectorAll<HTMLElement>(sections)) {
         const rect = section.getBoundingClientRect();
         if (rect.bottom <= 0 || rect.top >= innerHeight) continue;
         const copy = section.cloneNode(true) as HTMLElement;
@@ -124,15 +130,37 @@ export function wipeTheme(button: HTMLElement, toggle: () => void) {
             copy.querySelectorAll('.prize').forEach(el => el.remove());
         }
         snapshot.append(copy);
+        if (auth) {
+            const fields = section.querySelectorAll('input');
+            copy.querySelectorAll('input').forEach((field, i) => {
+                // Keep live values and password masking without adding credentials to markup.
+                field.removeAttribute('name');
+                field.autocomplete = 'off';
+                field.value = fields[i].value;
+            });
+        }
     }
     host.append(snapshot);
+    if (auth) {
+        const fields = host.querySelectorAll(':scope > main input');
+        snapshot.querySelectorAll('input').forEach((field, i) => field.scrollLeft = fields[i].scrollLeft);
+    }
     snapshot.getAnimations({ subtree: true }).forEach(animation => {
         if (animation.effect?.getTiming().iterations === Infinity) animation.pause();
         else if (!animation.timeline || animation.timeline === document.timeline) animation.finish();
     });
     toggle();
-    const mask = (r: number) => `path(evenodd, "M0 0H${innerWidth}V${innerHeight}H0Z M${x-r} ${y}a${r} ${r} 0 1 0 ${r*2} 0a${r} ${r} 0 1 0 ${-r*2} 0Z")`;
-    const wipe = snapshot.animate([{clipPath: mask(1)}, {clipPath: mask(Math.hypot(innerWidth, innerHeight))}],
-        { duration: 650, easing: 'cubic-bezier(.5,0,.2,1)' });
+    // Use the animation clock for easing, but paint the cutout directly. Some Chromium
+    // compositors drop the entire snapshot when animating an even-odd clip path.
+    const radius = Math.hypot(innerWidth, innerHeight);
+    const wipe = snapshot.animate([{}, {}], { duration: 650, easing: 'cubic-bezier(.5,0,.2,1)' });
+    const reveal = () => {
+        const progress = wipe.effect?.getComputedTiming().progress;
+        if (!snapshot.isConnected || progress == null) return;
+        const r = radius * progress;
+        snapshot.style.maskImage = `radial-gradient(circle at ${x}px ${y}px, transparent ${r}px, black ${r + 1}px)`;
+        requestAnimationFrame(reveal);
+    };
+    reveal();
     wipe.onfinish = wipe.oncancel = () => snapshot.remove();
 }

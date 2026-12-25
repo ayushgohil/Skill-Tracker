@@ -48,14 +48,13 @@ label + input, .password { margin-top: 8px; }
 [role="alert"], .confirmation {
     margin-top: 18px;
     font-size: 14px;
-    color: #ad243a;
+    color: var(--error-ink, #ad243a);
     background: color-mix(in srgb, currentColor 8%, transparent);
     border-left: 3px solid currentColor;
     padding: 12px 14px;
     border-radius: 6px;
     overflow-wrap: anywhere;
 }
-:host-context(.dark) [role="alert"] { color: #ff9eac; }
 .confirmation { color: var(--blue); }
 .hint { margin-top: 9px; font-size: 13px; }
 .strength { display: inline-flex; gap: 4px; vertical-align: middle; margin-right: 6px; }

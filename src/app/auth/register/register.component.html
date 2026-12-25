@@ -1,9 +1,14 @@
-<app-auth-shell [success]="success()">
+<app-auth-shell>
     <h1>Create your account</h1>
     <p>Start tracking your learning for free.</p>
     @if (error()) { <div role="alert">{{ error() }}</div> }
     @if (success()) {
-        <div role="status" class="confirmation">Check your email to confirm your account, then <a routerLink="/auth/login">sign in</a>.</div>
+        <div role="status" class="confirmation">
+            <span class="burst" aria-hidden="true">
+                @for (position of [0, 1, 2, 3, 4, 5]; track position) { <i></i> }
+            </span>
+            Check your email to confirm your account, then <a routerLink="/auth/login">sign in</a>.
+        </div>
     }
     <button type="button" class="google" (click)="loginWithGoogle()" [disabled]="googleLoading() || loading()" [attr.aria-busy]="googleLoading()">
         @if (googleLoading()) { <app-auth-progress /> Connecting… }

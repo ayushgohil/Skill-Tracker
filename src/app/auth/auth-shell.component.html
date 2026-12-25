@@ -27,7 +27,7 @@
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
                 Back to website
             </a>
-            <button type="button" class="theme-switch" appThemeSwitch (click)="theme.toggle()"></button>
+            <button type="button" class="theme-switch" appThemeSwitch (click)="switchTheme($event)"></button>
         </header>
         <div class="content">
             <div class="mobile-brand"><img src="icons/logo-96.png" width="29" height="29" alt="">Skill Tracker</div>

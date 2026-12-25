@@ -70,6 +70,22 @@ describe('Auth pages: labels, autocomplete and one submit', () => {
         expect(el.querySelector('main')?.classList.contains('night')).toBe(false);
     });
 
+    it('keeps the real theme button focused and the entered credentials intact', async () => {
+        const { el, fixture } = await render(LoginComponent);
+        const email = input(el, 'login-email');
+        const password = input(el, 'login-password');
+        type(email, 'test@example.com');
+        type(password, 'sample password');
+        const button = el.querySelector<HTMLButtonElement>('.theme-switch')!;
+        button.click();
+        fixture.detectChanges();
+        expect(document.activeElement).toBe(button);
+        expect(email.value).toBe('test@example.com');
+        expect(password.value).toBe('sample password');
+        expect(password.type).toBe('password');
+        expect(auth['login']).not.toHaveBeenCalled();
+    });
+
     it('keeps Google sign-in independent from the password form', async () => {
         const { el, fixture } = await render(LoginComponent);
         el.querySelector<HTMLButtonElement>('.google')!.click();
@@ -147,6 +163,10 @@ describe('Auth pages: labels, autocomplete and one submit', () => {
             type(input(el, 'register-password'), 'Tomatoes7!');
             el.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
             await fixture.whenStable();
+            fixture.detectChanges();
+            expect(el.querySelector('.confirmation .burst')?.getAttribute('aria-hidden')).toBe('true');
+            expect(el.querySelector('.confirmation')?.textContent).toContain('Check your email');
+            expect(document.querySelector('.success-sweep')).toBeNull();
             expect(auth['register']).toHaveBeenCalledTimes(1);
             expect(auth['register']).toHaveBeenCalledWith('a@b.com', 'Tomatoes7!');
         });
