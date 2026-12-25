@@ -1,0 +1,37 @@
+<main [class.night]="theme.isDark()">
+    <aside appHeroEffects [class.night]="theme.isDark()" aria-label="Skill Tracker">
+        <canvas class="mosaic" aria-hidden="true"></canvas>
+        <div class="intro">
+            <a class="identity brand" routerLink="/" data-grid-quiet>
+                <img src="icons/logo-96.png" width="36" height="36" alt="">
+                Nextlyr <span>Skill Tracker</span>
+            </a>
+            <div class="message">
+                <p>Everything<br>you study,<br><strong>in one place.</strong></p>
+                @if (activity()) {
+                    <figure data-grid-quiet>
+                        <div class="calendar" aria-hidden="true">
+                            @for (level of sample; track $index) {
+                                <i [attr.data-level]="level" [style.--column]="$index % 24"></i>
+                            }
+                        </div>
+                        <figcaption>Sample learning activity</figcaption>
+                    </figure>
+                }
+            </div>
+        </div>
+    </aside>
+    <section>
+        <header>
+            <a routerLink="/">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+                Back to website
+            </a>
+            <button type="button" class="theme-switch" appThemeSwitch (click)="theme.toggle()"></button>
+        </header>
+        <div class="content">
+            <div class="mobile-brand"><img src="icons/logo-96.png" width="29" height="29" alt="">Skill Tracker</div>
+            <ng-content />
+        </div>
+    </section>
+</main>

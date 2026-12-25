@@ -40,6 +40,11 @@ describe('Auth pages: labels, autocomplete and one submit', () => {
     };
 
     beforeEach(() => {
+        vi.stubGlobal('matchMedia', (query: string) => ({
+            matches: query === '(prefers-color-scheme: dark)',
+            addEventListener() {},
+            removeEventListener() {}
+        }));
         auth = {
             login: vi.fn().mockResolvedValue(undefined),
             register: vi.fn().mockResolvedValue(undefined),
@@ -47,6 +52,42 @@ describe('Auth pages: labels, autocomplete and one submit', () => {
             updatePassword: vi.fn().mockResolvedValue(undefined),
             loginWithGoogle: vi.fn().mockResolvedValue(undefined)
         };
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        document.documentElement.classList.remove('dark');
+        localStorage.removeItem('skilltracker-theme');
+    });
+
+    it('uses the device theme until a visitor chooses a saved preference', async () => {
+        const { el, fixture } = await render(LoginComponent);
+        expect(el.querySelector('main')?.classList.contains('night')).toBe(true);
+        expect(localStorage.getItem('skilltracker-theme')).toBeNull();
+        el.querySelector<HTMLButtonElement>('.theme-switch')!.click();
+        fixture.detectChanges();
+        expect(localStorage.getItem('skilltracker-theme')).toBe('light');
+        expect(el.querySelector('main')?.classList.contains('night')).toBe(false);
+    });
+
+    it('keeps Google sign-in independent from the password form', async () => {
+        const { el, fixture } = await render(LoginComponent);
+        el.querySelector<HTMLButtonElement>('.google')!.click();
+        fixture.detectChanges();
+        expect(auth['loginWithGoogle']).toHaveBeenCalledTimes(1);
+        expect(auth['login']).not.toHaveBeenCalled();
+        expect(el.querySelectorAll('.google app-auth-progress i').length).toBe(3);
+        expect(el.querySelector<HTMLButtonElement>('button[type=submit]')?.disabled).toBe(true);
+    });
+
+    it('keeps the expired-link recovery path and announces the error', async () => {
+        const { el, fixture } = await render(ResetPasswordComponent);
+        fixture.componentInstance.isLinkExpired.set(true);
+        fixture.componentInstance.error.set('Expired link');
+        fixture.detectChanges();
+        expect(el.querySelector('[role=alert]')?.textContent).toContain('no longer valid');
+        expect(el.querySelector('a[href="/auth/forgot-password"]')).not.toBeNull();
+        expect(el.querySelector('form')).toBeNull();
     });
 
     describe('sign in', () => {
@@ -114,6 +155,7 @@ describe('Auth pages: labels, autocomplete and one submit', () => {
             const { fixture, el } = await render(RegisterComponent);
             type(input(el, 'register-password'), 'Tomatoes7!');
             fixture.detectChanges();
+            expect(el.querySelectorAll('.strength .filled').length).toBe(4);
             expect(el.textContent).toContain('Password strength: Strong');
             const describedBy = input(el, 'register-password').getAttribute('aria-describedby')!;
             expect(el.querySelector(`#${describedBy}`)?.textContent).toContain('Strong');

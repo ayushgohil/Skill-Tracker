@@ -32,7 +32,6 @@
       "resources": {
         "files": [
           "/assets/**",
-          "/hero-student.png",
           "/testimonial-avatars.png",
           "/favicon.png",
           "/**/*.(svg|cur|jpg|jpeg|png|apng|webp|avif|gif|otf|ttf|woff|woff2)"

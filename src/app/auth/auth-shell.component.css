@@ -1,0 +1,94 @@
+:host { display: block; }
+main {
+    display: grid;
+    grid-template-columns: 48% minmax(0, 1fr);
+    min-height: 100vh;
+    min-height: 100dvh;
+    background: white;
+    color: var(--ink);
+    font-family: var(--font-sans);
+}
+main.night { background: #0b1120; color-scheme: dark; }
+aside {
+    position: relative;
+    border-right: 1px solid var(--line);
+    background: radial-gradient(ellipse 82% 70% at 100% 90%, var(--glow), transparent), var(--canvas);
+}
+.mosaic { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.intro {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    padding: 36px clamp(34px, 5.4vw, 100px);
+}
+.identity, .mobile-brand, header, header a { display: flex; align-items: center; }
+.identity, .mobile-brand { width: fit-content; gap: 10px; font-size: 23px; font-weight: 800; letter-spacing: -.05em; }
+.identity span {
+    padding-left: 16px;
+    margin-left: 6px;
+    border-left: 1px solid var(--line);
+    color: var(--copy);
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: -.02em;
+}
+.message { margin: auto 0; padding: 50px 0 78px; }
+.message p {
+    width: fit-content;
+    font: 740 clamp(43px, 5.05vw, 80px)/1.01 'Bricolage Grotesque', var(--font-heading);
+    letter-spacing: -.052em;
+}
+strong { font-weight: inherit; color: var(--blue); }
+figure { margin: clamp(30px, 5vh, 56px) 0 0; max-width: min(85%, 395px); }
+.calendar { display: grid; grid-template-columns: repeat(24, 1fr); gap: clamp(2px, .28vw, 5px); }
+i { aspect-ratio: 1; border-radius: 22%; background: color-mix(in srgb, var(--blue) 9%, var(--canvas)); }
+i[data-level="1"] { background: color-mix(in srgb, var(--blue) 32%, var(--canvas)); }
+i[data-level="2"] { background: color-mix(in srgb, var(--blue) 64%, var(--canvas)); }
+i[data-level="3"] { background: var(--blue); }
+figcaption { color: var(--copy); font-size: 12px; margin-top: 10px; font-weight: 550; }
+section { display: flex; flex-direction: column; padding: 32px clamp(32px, 4.25vw, 82px); }
+header { justify-content: space-between; }
+header a { gap: 9px; min-height: 42px; font-weight: 600; color: var(--copy); font-size: 14px; }
+header a:hover { color: var(--blue); }
+svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.theme-switch { cursor: pointer; }
+.content { margin: auto; width: min(100%, 408px); padding: 30px 0 58px; }
+.mobile-brand { display: none; }
+@media (max-height: 740px) {
+    section { padding-block: 16px; }
+    .intro { padding-block: 20px; }
+    .content { padding-block: 16px 26px; }
+}
+@media (max-width: 800px) {
+    main { display: block; position: relative; isolation: isolate; }
+    aside { display: none; }
+    main::before {
+        content: '';
+        position: absolute;
+        inset: 0 0 auto;
+        z-index: -1;
+        height: 290px;
+        mask: var(--grid-mask);
+        background: radial-gradient(ellipse at 80% 0%, var(--blue), transparent 72%);
+        opacity: .09;
+        pointer-events: none;
+    }
+    section { padding: max(14px, env(safe-area-inset-top)) clamp(18px, 6vw, 40px) max(24px, env(safe-area-inset-bottom)); }
+    .mobile-brand { display: flex; font-size: 19px; margin-bottom: 26px; gap: 8px; }
+    .content { padding: clamp(24px, 7svh, 86px) 0 8px; }
+    header a { font-size: 13px; }
+    .content:has(.result) { padding-top: 18svh; }
+    .content:has(.result) .mobile-brand { justify-content: center; }
+}
+@media (max-width: 800px) and (max-height: 720px) {
+    .mobile-brand { margin-bottom: 15px; }
+    .content { padding-top: 18px; }
+}
+.content, .message { animation-name: enter; animation-duration: .36s; animation-timing-function: ease-out; }
+i:not([data-level="0"]) { animation-name: fill-in; animation-duration: .34s; animation-timing-function: ease-out; animation-fill-mode: backwards; animation-delay: calc(30ms * var(--column)); }
+@media (prefers-reduced-motion: reduce) {
+    .content, .message, .calendar i { animation: none !important; transition: none !important; }
+}
+@keyframes enter { from { opacity: .25; transform: translateY(12px); } }
+@keyframes fill-in { from { background: var(--line); transform: scale(.75); } }

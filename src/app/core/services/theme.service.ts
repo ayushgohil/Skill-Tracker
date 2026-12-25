@@ -38,6 +38,14 @@ export class ThemeService {
         }
     }
 
+    /** Public pages follow the device until a visitor makes an explicit choice. */
+    followDeviceIfUnset(): void {
+        if (!this.isBrowser || localStorage.getItem(STORAGE_KEY)) return;
+        const theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        this.theme.set(theme);
+        this.applyTheme(theme);
+    }
+
     /** Toggle between light and dark */
     toggle(): void {
         const next: Theme = this.isDark() ? 'light' : 'dark';

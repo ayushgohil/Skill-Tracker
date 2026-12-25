@@ -37,7 +37,7 @@ export function attachGrid(root: HTMLElement, canvas: HTMLCanvasElement, reduce:
     if (!context) return;
     const ctx = context;
     const intro = root.querySelector<HTMLElement>('.intro')!;
-    const surge = root.querySelector<HTMLElement>('.surge')!;
+    const surge = root.querySelector<HTMLElement>('.surge');
     const options = { signal, passive: true };
     let visible = false;
     const cells: Cell[] = [];
@@ -117,7 +117,7 @@ export function attachGrid(root: HTMLElement, canvas: HTMLCanvasElement, reduce:
         const mobile = innerWidth <= 860;
         const dark = root.classList.contains('night');
         const blue = getComputedStyle(root).getPropertyValue('--blue').trim();
-        const boxes = Array.from(root.querySelectorAll('.kicker, h1 span, .intro p, .action > *, .note'))
+        const boxes = Array.from(root.querySelectorAll('.kicker, h1 span, .intro p, .action > *, .note, [data-grid-quiet]'))
             .map(el => el.getBoundingClientRect()).filter(box => box.width);
         stop();
         cells.length = 0;
@@ -143,6 +143,7 @@ export function attachGrid(root: HTMLElement, canvas: HTMLCanvasElement, reduce:
         ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
         ctx.fillStyle = blue;
         for (const cell of cells) draw(cell);
+        if (!surge) return;
         // Cut the entire intro out of the completion sweep, including gaps between lines.
         const b = intro.getBoundingClientRect();
         const x = b.left - rect.left - 12, y = b.top - rect.top - 12;

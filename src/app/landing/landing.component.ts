@@ -5,6 +5,7 @@ import {
 } from '@angular/core';
 import { Meta, Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
+import { ThemeSwitchComponent } from '../shared/theme-switch.component';
 import { ThemeService } from '../core/services/theme.service';
 import { HeroEffectsDirective, wipeTheme } from './hero-effects';
 import { LearningDemoComponent } from './learning-demo.component';
@@ -15,9 +16,9 @@ import { heatLevel, history, initialTopics, sampleTopics } from './sample-grid';
 @Component({
     selector: 'app-landing',
     standalone: true,
-    imports: [RouterLink, TopicCollectionComponent, FocusDemoComponent, LearningDemoComponent, HeroEffectsDirective],
+    imports: [ThemeSwitchComponent, RouterLink, TopicCollectionComponent, FocusDemoComponent, LearningDemoComponent, HeroEffectsDirective],
     templateUrl: './landing.component.html',
-    styleUrls: ['./landing.component.css', './hero.css'],
+    styleUrls: ['../shared/public-page.css', '../shared/public-button.css', './landing.component.css', './hero.css'],
     changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class LandingComponent {
@@ -106,12 +107,7 @@ export class LandingComponent {
     constructor() {
         if (!isPlatformBrowser(inject(PLATFORM_ID))) return;
 
-        // ThemeService follows later OS changes. Match the initial preference without saving it.
-        if (!localStorage.getItem('skilltracker-theme')) {
-            const dark = matchMedia('(prefers-color-scheme: dark)').matches;
-            this.theme.theme.set(dark ? 'dark' : 'light');
-            document.documentElement.classList.toggle('dark', dark);
-        }
+        this.theme.followDeviceIfUnset();
 
         const host = inject<ElementRef<HTMLElement>>(ElementRef);
         const destroy = inject(DestroyRef);

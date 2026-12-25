@@ -1,0 +1,11 @@
+.masthead .btn-primary, .hero .btn-primary, .auth-action, .theme-switch {
+    position: relative;
+    overflow: hidden;
+    transition: translate .22s, scale .15s, background-color .2s, box-shadow .22s;
+}
+.masthead .btn-primary, .hero .btn-primary, .auth-action {
+    background: var(--button);
+    border-radius: 12px;
+    box-shadow: 0 3px 6px #16388e12, inset 0 1px 0 #ffffff36;
+}
+.masthead .btn-primary:active, .hero .btn-primary:active, .auth-action:active, .theme-switch:active { scale: .94; }

@@ -1,4 +1,5 @@
-// src/app/auth/register/register.component.ts
+import { AuthShellComponent } from '../auth-shell.component';
+import { AuthProgressComponent, GoogleIconComponent, VisibilityComponent } from '../auth-controls';
 import { Component, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -8,7 +9,8 @@ import { checkPasswordStrength } from '../password-strength';
 @Component({
     selector: 'app-register',
     standalone: true,
-    imports: [FormsModule, RouterLink],
+    imports: [FormsModule, RouterLink, AuthShellComponent, AuthProgressComponent, GoogleIconComponent, VisibilityComponent],
+    styleUrls: ['../../shared/public-button.css', '../auth-form.css'],
     templateUrl: './register.component.html'
 })
 export class RegisterComponent {
@@ -19,9 +21,6 @@ export class RegisterComponent {
     set password(value: string) { this.passwordValue.set(value ?? ''); }
 
     strength = computed(() => checkPasswordStrength(this.passwordValue()));
-    /** Colour of the filled bars for each level. */
-    readonly strengthColors = ['', 'bg-red-500', 'bg-amber-500', 'bg-lime-500', 'bg-emerald-500'];
-    readonly strengthTextColors = ['', 'text-red-400', 'text-amber-400', 'text-lime-400', 'text-emerald-400'];
     loading = signal(false);
     googleLoading = signal(false);
     error = signal('');

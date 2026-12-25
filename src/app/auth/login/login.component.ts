@@ -1,4 +1,5 @@
-// src/app/auth/login/login.component.ts
+import { AuthShellComponent } from '../auth-shell.component';
+import { AuthProgressComponent, GoogleIconComponent, VisibilityComponent } from '../auth-controls';
 import { Component, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -7,7 +8,8 @@ import { AuthService } from '../../core/services/auth.service';
 @Component({
     selector: 'app-login',
     standalone: true,
-    imports: [FormsModule, RouterLink],
+    imports: [FormsModule, RouterLink, AuthShellComponent, AuthProgressComponent, GoogleIconComponent, VisibilityComponent],
+    styleUrls: ['../../shared/public-button.css', '../auth-form.css'],
     templateUrl: './login.component.html'
 })
 export class LoginComponent {

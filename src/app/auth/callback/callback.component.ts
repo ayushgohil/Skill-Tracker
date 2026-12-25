@@ -1,3 +1,5 @@
+import { AuthShellComponent } from '../auth-shell.component';
+import { AuthProgressComponent } from '../auth-controls';
 import { Component, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { supabase } from '../../core/supabase.client';
@@ -7,36 +9,17 @@ import { DrivePromptService } from '../../core/services/drive-prompt.service';
 @Component({
     selector: 'app-callback',
     standalone: true,
+    imports: [AuthShellComponent, AuthProgressComponent],
     template: `
-        <div class="callback-container">
-            <div class="spinner"></div>
-            <p>Signing you in…</p>
-        </div>
+        <app-auth-shell>
+            <div class="result" role="status">
+                <app-auth-progress style="color: var(--blue); margin-bottom: 22px" />
+                <h1>Signing you in…</h1>
+                <p>You'll continue automatically.</p>
+            </div>
+        </app-auth-shell>
     `,
-    styles: [`
-        .callback-container {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            height: 100vh;
-            gap: 1rem;
-            color: #a1a1aa;
-            font-family: 'Inter', sans-serif;
-            background: #09090b;
-        }
-        .spinner {
-            width: 40px;
-            height: 40px;
-            border: 3px solid #27272a;
-            border-top-color: #2563eb;
-            border-radius: 50%;
-            animation: spin 0.8s linear infinite;
-        }
-        @keyframes spin {
-            to { transform: rotate(360deg); }
-        }
-    `]
+    styleUrl: '../auth-form.css'
 })
 export class CallbackComponent implements OnInit {
     constructor(

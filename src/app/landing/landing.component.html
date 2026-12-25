@@ -5,17 +5,7 @@
             <span>Nextlyr <span class="product">Skill Tracker</span></span>
         </a>
         <nav aria-label="Account">
-            <button type="button" class="theme-switch" (click)="switchTheme($event)"
-                    [attr.aria-label]="theme.isDark() ? 'Switch to light mode' : 'Switch to dark mode'">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                    @if (theme.isDark()) {
-                        <circle cx="12" cy="12" r="4"/>
-                        <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>
-                    } @else {
-                        <path d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/>
-                    }
-                </svg>
-            </button>
+            <button type="button" class="theme-switch" appThemeSwitch (click)="switchTheme($event)"></button>
             <a routerLink="/auth/login">Sign in</a>
             <a class="btn-primary" routerLink="/auth/register">Create account</a>
         </nav>
